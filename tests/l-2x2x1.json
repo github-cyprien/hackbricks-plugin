@@ -11,7 +11,11 @@
     "reply": {
       "result": {
         "family": "L",
-        "size": [2, 2, 1],
+        "size": [
+          2,
+          2,
+          1
+        ],
         "bricks": 6,
         "body": "HackBrick L 2x2x1",
         "component": "HackBrick L 2x2x1"
@@ -20,7 +24,7 @@
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 1081.6058170912809
+        "volume_mm3": 1044.169414894676
       }
     }
   }

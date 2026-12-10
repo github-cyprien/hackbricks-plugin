@@ -17,10 +17,12 @@ Familles prévues, ajoutées une par une : **S** et **U** (en hauteur).
 ## La brique
 
 Chaque cellule est la brique HackBricks d'origine : un bloc de 8 x 8 x 4 mm, percé d'un trou en
-sablier (deux cônes qui se rejoignent à 2,6 mm), avec des congés de 0,4 mm sur ses douze arêtes
-extérieures. Le trou pointe vers le haut, sauf dans la paroi du **L** : ses briques sont tournées
+sablier (deux cônes qui se rejoignent à 2,6 mm), avec des chanfreins de 0,4 mm à 45° sur ses douze
+arêtes extérieures. Le trou pointe vers le haut, sauf dans la paroi du **L** : ses briques sont tournées
 de 90° et leur trou pointe alors vers l'horizontale (Y). Les cellules qui se touchent sont jointes
-en **un seul corps**.
+en **un seul corps**. Les chanfreins remplacent les congés du modèle d'origine : la forme
+s'assemble de la même façon, mais le modèle a moins de faces courbes, donc il est plus léger et
+plus rapide à calculer.
 
 Par exemple, **C** avec longueur = 2, largeur = 2 et hauteur = 1 fait une plaque de 2 x 2 briques
 (grille de 16 x 16 mm) ; hauteur = 2 empile une seconde couche.
@@ -28,7 +30,7 @@ Par exemple, **C** avec longueur = 2, largeur = 2 et hauteur = 1 fait une plaque
 Le **L** a un pied posé au sol (longueur × largeur) et une paroi au bout du pied, haute de
 `hauteur` rangées et épaisse de 4 mm. La paroi est faite d'une seule brique tournée, répétée en X
 et en Z : les copies gardent la rotation, donc leurs trous restent horizontaux. Un bloc de coin
-arrondi comble le raccord entre le pied et la paroi. Le tout mesure
+chanfreiné (0,8 mm) comble le raccord entre le pied et la paroi. Le tout mesure
 `largeur × 8` en X, `longueur × 8 + 4` en Y et `hauteur × 8 + 4` en Z.
 
 Chaque exécution place la pièce dans **son propre composant**, nommé d'après le corps (par exemple
@@ -154,15 +156,15 @@ Le plugin appelle, dans l'ordre :
    **une seule** répétition à deux directions en X et Y, un LF en donne deux (le pied et la
    branche) ;
 4. par rectangle : `solid.box` pour une brique, `solid.cone` deux fois pour le trou,
-   `solid.fillet` pour les douze arêtes, puis `solid.pattern.rectangular` en X et Y ;
+   `solid.chamfer` pour les douze arêtes, puis `solid.pattern.rectangular` en X et Y ;
 5. pour L, le pied est une répétition X/Y, puis la brique de paroi est tournée de 90° avec
-   `solid.move` (axe X) et répétée en X et Z (pas de 8 mm) ; le bloc de coin arrondi est répété
+   `solid.move` (axe X) et répétée en X et Z (pas de 8 mm) ; le bloc de coin chanfreiné est répété
    en X ;
 6. `solid.combine` joint le pied, la paroi et les blocs de coin (ou les rectangles et couches de
    C et LF) ;
 7. `component.from_bodies` pour placer la pièce dans son propre composant.
 
-En **aperçu** (case Aperçu), les trous et les congés sont laissés de côté : la silhouette est la
+En **aperçu** (case Aperçu), les trous et les chanfreins sont laissés de côté : la silhouette est la
 même et le redessin est bien plus rapide. L'exécution réelle les ajoute.
 
 Toutes ces commandes sont listées dans `runtime.commands` de `plugin.json`. Pour en ajouter une,

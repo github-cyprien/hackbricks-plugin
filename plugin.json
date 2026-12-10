@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Adds HackBricks parts from one button. Choose the family (C, LF, L, S, U); the dimensions that family needs appear below. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -16,7 +16,7 @@
       "document.inspect",
       "solid.box",
       "solid.cone",
-      "solid.fillet",
+      "solid.chamfer",
       "solid.pattern.rectangular",
       "solid.combine",
       "body.rename",
@@ -30,7 +30,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.4.4",
+          "title": "HackBricks 0.4.5",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {

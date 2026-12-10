@@ -2,7 +2,7 @@
 //!
 //! Five families, each its own entry: C (a 3D grid), L and LF (L shaped), S and U (three
 //! segments). Every cell is the standard HackBrick: an 8 x 8 x 4 mm block with an hourglass hole
-//! through it (two cones meeting at a 2.6 mm waist) and 0.4 mm fillets on its twelve outer edges.
+//! through it (two cones meeting at a 2.6 mm waist) and 0.4 mm chamfers on its twelve outer edges.
 //! Holes point up (Z), except the L wall, whose bricks are turned 90° so its holes point along Y.
 //! Cells are one brick pitch apart (8 mm in X and Y); a part is centred on the origin, its cells
 //! joined into one body, placed in its own component.
@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 
 const BRICK_SIZE: f64 = 8.0;
 const BRICK_HEIGHT: f64 = 4.0;
-const FILLET_RADIUS: f64 = 0.4;
+const CHAMFER_DISTANCE: f64 = 0.4;
 const MAX_BRICKS: u32 = 30;
 
 struct Plugin;
@@ -142,10 +142,10 @@ fn u_cells(length: u32, depth: u32, height: u32) -> Vec<(i64, i64, i64)> {
 
 /// Builds the part, centres it on the origin, and puts it in its own component.
 ///
-/// Each layer is split into rectangles of cells; each rectangle is one brick (hole and fillets
+/// Each layer is split into rectangles of cells; each rectangle is one brick (hole and chamfers
 /// included) repeated across X and Y with a single `solid.pattern.rectangular`. Identical layers
 /// are repeated up Z with a second pattern, and the rectangles and layers are joined into one
-/// body. In a live preview (`plugin.preview` answers true) the holes and fillets are left out:
+/// body. In a live preview (`plugin.preview` answers true) the holes and chamfers are left out:
 /// the shape is the same, so the preview redraws in a fraction of the time.
 fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<String, PluginError> {
     let mut cells: Vec<(i64, i64, i64)> = cells.to_vec();
@@ -363,7 +363,7 @@ fn make_l(length: u32, width: u32, height: u32) -> Result<String, PluginError> {
     .to_string())
 }
 
-/// Builds one layer as a set of rectangles. Each rectangle is one brick (hole and fillets
+/// Builds one layer as a set of rectangles. Each rectangle is one brick (hole and chamfers
 /// included) repeated across X and Y with a single `solid.pattern.rectangular`; the rectangles
 /// are then joined into `name`.
 fn build_layer(
@@ -494,8 +494,8 @@ fn is_preview() -> bool {
     }
 }
 
-/// Creates the standard brick centred at `b`: box, hourglass hole, and fillets on its twelve
-/// outer edges. In a preview the hole and fillets are left out.
+/// Creates the standard brick centred at `b`: box, hourglass hole, and 45° chamfers on its twelve
+/// outer edges. In a preview the hole and chamfers are left out.
 fn brick_up(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
     commands::run(
         "solid.box",
@@ -510,7 +510,7 @@ fn brick_up(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
     )?;
     if !preview {
         hole(body, b)?;
-        fillet(body, b)?;
+        chamfer(body, b)?;
     }
     Ok(())
 }
@@ -531,7 +531,7 @@ fn wall_brick(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError>
     Ok(())
 }
 
-/// The rounded block under an L wall: 8 x 4.1 x 4.1 mm, with 0.8 mm fillets on its edges. The
+/// The rounded block under an L wall: 8 x 4.1 x 4.1 mm, with 0.8 mm chamfers on its edges. The
 /// extra 0.1 mm on Y and Z overlaps the foot and the wall so the join is solid.
 fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
     const THICKNESS: f64 = 4.1;
@@ -552,10 +552,10 @@ fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginErro
         let hz = THICKNESS / 2.0;
         let e = |dx: f64, dy: f64, dz: f64| json!([b[0] + dx, b[1] + dy, b[2] + dz]);
         commands::run(
-            "solid.fillet",
+            "solid.chamfer",
             &json!({
                 "body": body,
-                "radius": 0.8,
+                "distance": 0.8,
                 "tangent_chain": false,
                 "edges": [
                     e(0.0, hy, hz), e(0.0, -hy, hz), e(0.0, hy, -hz), e(0.0, -hy, -hz),
@@ -615,14 +615,15 @@ fn hole(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
     Ok(())
 }
 
-/// The twelve outer edges of the brick centred at `b`, picked at their midpoints.
-fn fillet(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
+/// The twelve outer edges of the brick centred at `b`, picked at their midpoints and cut with
+/// a 45° chamfer.
+fn chamfer(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
     let e = |dx: f64, dy: f64, dz: f64| json!([b[0] + dx, b[1] + dy, b[2] + dz]);
     commands::run(
-        "solid.fillet",
+        "solid.chamfer",
         &json!({
             "body": body,
-            "radius": FILLET_RADIUS,
+            "distance": CHAMFER_DISTANCE,
             "tangent_chain": false,
             "edges": [
                 e(0.0, 4.0, 2.0), e(4.0, 0.0, 2.0), e(0.0, -4.0, 2.0), e(-4.0, 0.0, 2.0),
