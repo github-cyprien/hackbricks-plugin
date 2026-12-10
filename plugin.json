@@ -1,0 +1,59 @@
+{
+  "id": "hackbricks",
+  "name": "HackBricks",
+  "version": "0.2.0",
+  "description": "Adds a grid of hollow, filleted HackBricks: choose how many bricks across and along.",
+  "min_host_version": "0.60.0",
+  "updates": {
+    "github": "github-cyprien/hackbricks-plugin"
+  },
+  "capabilities": ["commands@0.2"],
+  "runtime": {
+    "module": "hackbricks.wasm",
+    "commands": [
+      "document.inspect",
+      "solid.box",
+      "solid.cone",
+      "solid.fillet",
+      "solid.pattern.rectangular"
+    ],
+    "entries": [
+      {
+        "name": "brick",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-icon": "assets/hackbricks.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "width": {
+              "type": "integer",
+              "title": "Briques en largeur (X)",
+              "description": "Nombre de briques le long de X",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 50
+            },
+            "length": {
+              "type": "integer",
+              "title": "Briques en longueur (Y)",
+              "description": "Nombre de briques le long de Y",
+              "default": 3,
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        },
+        "slots": [
+          { "kind": "ribbon", "name": "Model" },
+          { "kind": "menu", "name": "HackBricks" }
+        ]
+      }
+    ],
+    "limits": {
+      "fuel": 1000000000,
+      "memory_mib": 32,
+      "deadline_ms": 10000
+    }
+  }
+}
