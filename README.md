@@ -140,15 +140,18 @@ Dans SolidCraft : **Preferences › Plugins › Install plugin…**, puis choisi
 Le plugin appelle, dans l'ordre :
 
 1. `document.inspect` pour lire les noms de corps déjà présents ;
-2. `solid.box` pour la première brique ;
-3. `solid.cone` deux fois pour le trou en sablier ;
-4. `solid.fillet` pour les douze arêtes extérieures ;
-5. pour chaque autre brique : `solid.box` en jointure, le trou, puis les congés ;
+2. `plugin.preview` pour savoir si c'est un aperçu du dialogue ;
+3. par couche (Z) : `solid.box` pour une brique, `solid.cone` deux fois pour le trou, `solid.fillet`
+   pour les douze arêtes, puis `solid.pattern.rectangular` pour la répéter en X et Y ;
+4. pour une couche qui n'est pas un rectangle plein (L, S, U), les cellules une à une ;
+5. `solid.combine` pour joindre les couches ;
 6. `component.from_bodies` pour placer la pièce dans son propre composant.
+
+En **aperçu** (case Aperçu), les trous et les congés sont laissés de côté : la silhouette est la
+même et le redessin est bien plus rapide. L'exécution réelle les ajoute.
 
 Toutes ces commandes sont listées dans `runtime.commands` de `plugin.json`. Pour en ajouter une,
 liste-la aussi, sinon l'exécution échoue avec `permission_denied`.
-
 Découvrir les commandes disponibles :
 
 ```sh

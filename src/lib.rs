@@ -159,12 +159,18 @@ fn u_cells(length: u32, depth: u32, height: u32) -> Vec<(i64, i64, i64)> {
 }
 
 /// Builds the part, centres it on the origin, and puts it in its own component.
+///
+/// The part is made one layer per Z, each layer from one brick (hole and fillets included)
+/// repeated across X and Y with `solid.pattern.rectangular`. The layers are then joined up in Z.
+/// In a live preview (`plugin.preview` answers true) the holes and fillets are left out: the
+/// shape is the same, so the preview redraws in a fraction of the time.
 fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<String, PluginError> {
     let body = unique_body_name(family, dims)?;
 
     if cells.is_empty() {
         return Err(invalid("size", "the part has no bricks"));
     }
+    let preview = is_preview();
 
     // Centre the part on the origin: half of its extent in each direction.
     let xs: Vec<i64> = cells.iter().map(|c| c.0).collect();
@@ -181,36 +187,101 @@ fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<Stri
     let cy = (y0 + y1) as f64 / 2.0 * BRICK_SIZE;
     let cz = (z0 + z1) as f64 / 2.0 * BRICK_HEIGHT;
 
-    let place = |cell: &(i64, i64, i64)| -> [f64; 3] {
-        [
-            cell.0 as f64 * BRICK_SIZE - cx,
-            cell.1 as f64 * BRICK_SIZE - cy,
-            cell.2 as f64 * BRICK_HEIGHT - cz,
-        ]
+    // The cells grouped by layer (z), each layer as a list of (x, y).
+    let mut layers: Vec<(i64, Vec<(i64, i64)>)> = Vec::new();
+    for &(x, y, z) in cells {
+        match layers.iter_mut().find(|(lz, _)| *lz == z) {
+            Some((_, list)) => list.push((x, y)),
+            None => layers.push((z, vec![(x, y)])),
+        }
+    }
+    layers.sort_by_key(|(z, _)| *z);
+
+    let layer_body = |index: usize| -> String {
+        if index == 0 {
+            body.clone()
+        } else {
+            format!("{body}__layer{index}")
+        }
     };
 
-    // The first cell's body, with its hourglass hole and its fillets.
-    let base = place(&cells[0]);
-    brick(&body, base)?;
-
-    // The rest of the cells, joined onto it.
-    for cell in &cells[1..] {
-        let c = place(cell);
+    for (index, (z, plan)) in layers.iter().enumerate() {
+        // The layer's own brick, at the centre of its first cell.
+        let first = plan[0];
+        let base = [
+            first.0 as f64 * BRICK_SIZE - cx,
+            first.1 as f64 * BRICK_SIZE - cy,
+            *z as f64 * BRICK_HEIGHT - cz,
+        ];
+        let layer = layer_body(index);
         commands::run(
             "solid.box",
             &json!({
                 "length": BRICK_SIZE,
                 "width": BRICK_SIZE,
                 "height": BRICK_HEIGHT,
-                "center": c,
-                "operation": "join",
-                "targets": [&body],
+                "center": base,
+                "body_name": &layer,
             })
             .to_string(),
         )?;
-        hole(&body, c)?;
-        // The new cell's outer edges; the inner ones now sit inside the joined body.
-        fillet(&body, c)?;
+        if !preview {
+            hole(&layer, base)?;
+            fillet(&layer, base)?;
+        }
+
+        if let Some((count_x, count_y)) = full_rectangle(plan) {
+            // A full rectangle: repeat the brick across X and Y, joining the copies that touch.
+            let mut pattern = json!({
+                "bodies": [&layer],
+                "dir1": [1.0, 0.0, 0.0],
+                "count1": count_x,
+                "spacing1": BRICK_SIZE,
+                "join": true,
+            });
+            if count_y > 1 {
+                pattern["dir2"] = json!([0.0, 1.0, 0.0]);
+                pattern["count2"] = json!(count_y);
+                pattern["spacing2"] = json!(BRICK_SIZE);
+            }
+            commands::run("solid.pattern.rectangular", &pattern.to_string())?;
+        } else {
+            // Any other shape: lay the cells out one by one.
+            for (n, cell) in plan.iter().enumerate().skip(1) {
+                let c = [
+                    cell.0 as f64 * BRICK_SIZE - cx,
+                    cell.1 as f64 * BRICK_SIZE - cy,
+                    *z as f64 * BRICK_HEIGHT - cz,
+                ];
+                commands::run(
+                    "solid.box",
+                    &json!({
+                        "length": BRICK_SIZE,
+                        "width": BRICK_SIZE,
+                        "height": BRICK_HEIGHT,
+                        "center": c,
+                        "operation": "join",
+                        "targets": [&layer],
+                    })
+                    .to_string(),
+                )?;
+                if !preview {
+                    hole(&layer, c)?;
+                    fillet(&layer, c)?;
+                }
+                let _ = n;
+            }
+        }
+    }
+
+    // Join the layers up in Z into the one body.
+    for (index, _) in layers.iter().enumerate().skip(1) {
+        let layer = layer_body(index);
+        commands::run(
+            "solid.combine",
+            &json!({"target": &body, "tools": [&layer], "operation": "join", "keep_tools": false})
+                .to_string(),
+        )?;
     }
 
     // Each new HackBricks part gets its own component, so parts can be jointed to each other.
@@ -229,27 +300,40 @@ fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<Stri
         "family": family,
         "size": size,
         "bricks": cells.len(),
+        "preview": preview,
         "body": &body,
         "component": &body,
     })
     .to_string())
 }
 
-/// One brick: the solid box, its hourglass cut, and its twelve fillets.
-fn brick(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
-    commands::run(
-        "solid.box",
-        &json!({
-            "length": BRICK_SIZE,
-            "width": BRICK_SIZE,
-            "height": BRICK_HEIGHT,
-            "center": b,
-            "body_name": body,
-        })
-        .to_string(),
-    )?;
-    hole(body, b)?;
-    fillet(body, b)
+/// The count and step of a plan along axis `0` (x) or `1` (y), when it spans more than one.
+/// When the plan is a full rectangle of cells, its counts along X and Y.
+fn full_rectangle(plan: &[(i64, i64)]) -> Option<(u32, u32)> {
+    let xs: Vec<i64> = plan.iter().map(|c| c.0).collect();
+    let ys: Vec<i64> = plan.iter().map(|c| c.1).collect();
+    let x0 = *xs.iter().min()?;
+    let x1 = *xs.iter().max()?;
+    let y0 = *ys.iter().min()?;
+    let y1 = *ys.iter().max()?;
+    let count_x = (x1 - x0 + 1) as u32;
+    let count_y = (y1 - y0 + 1) as u32;
+    if (count_x as usize) * (count_y as usize) == plan.len() {
+        Some((count_x, count_y))
+    } else {
+        None
+    }
+}
+
+/// Whether this run is a live preview of a dialog.
+fn is_preview() -> bool {
+    match commands::run("plugin.preview", "{}") {
+        Ok(reply) => serde_json::from_str::<Value>(&reply)
+            .ok()
+            .and_then(|v| v.get("preview").and_then(Value::as_bool))
+            .unwrap_or(false),
+        Err(_) => false,
+    }
 }
 
 /// The hourglass hole through the brick centred at `b`.

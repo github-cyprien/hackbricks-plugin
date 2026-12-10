@@ -15,6 +15,9 @@
       "solid.box",
       "solid.cone",
       "solid.fillet",
+      "solid.pattern.rectangular",
+      "solid.combine",
+      "plugin.preview",
       "component.from_bodies"
     ],
     "entries": [
