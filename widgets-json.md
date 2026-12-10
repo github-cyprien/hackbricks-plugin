@@ -60,7 +60,9 @@ C'est ce qu'utilise ce plugin. Le formulaire est le `input_schema` de l'entrée,
 - `enum` : liste de valeurs, devient une liste déroulante qui affiche **les valeurs** ;
 - `oneOf` : options `{"const": valeur, "title": texte, "description": ...}`, la liste déroulante
   affiche **les titres** et le plugin reçoit la valeur ;
-- `readOnly: true` : champ en lecture seule (utilisé ici pour afficher la version).
+- `readOnly: true` : **à ne pas utiliser** dans SolidCraft : il ne sait pas le dessiner et refuse
+  alors tout le dialogue (« Cette entrée doit être lancée depuis l'agent ou la ligne de
+  commande »). `plugin check` ne le signale pas ; seul le dialogue le révèle.
 
 ### Annotations `x-solidcraft-*` (dialogue)
 
@@ -143,6 +145,9 @@ placer un texte qu'en **champ** (en fin de liste, pour simuler un pied de page) 
 **section**. Pour un bouton secondaire ou un texte dans un coin, il faut un **panneau** `ui@0.1`
 (qui, lui, se dessine finement mais demande un plugin de panneau).
 
+Pour indiquer la version sans bloquer le dialogue, la mettre dans le `title` de la racine du
+`input_schema` (affiché en en-tête) ou dans un `label` de slot ; pas dans un champ `readOnly`.
+
 Pas de texte rich : `text` est du texte brut.
 
 ---
@@ -152,6 +157,7 @@ Pas de texte rich : `text` est du texte brut.
 ```json
 "input_schema": {
   "type": "object",
+  "title": "HackBricks 0.4.0",
   "x-solidcraft-icon": "assets/logo.svg",
   "x-solidcraft-field-order": "declared",
   "properties": {
@@ -170,8 +176,7 @@ Pas de texte rich : `text` est du texte brut.
     "height": {
       "type": "integer", "title": "Hauteur (Z)", "default": 1, "minimum": 1, "maximum": 30,
       "x-solidcraft-visible-when": {"field": "family", "in": ["C", "L", "S", "U"]}
-    },
-    "version": {"type": "string", "title": "Version", "default": "HackBricks 0.4.0", "readOnly": true}
+    }
   }
 }
 ```
