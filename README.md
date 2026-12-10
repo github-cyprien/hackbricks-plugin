@@ -141,10 +141,14 @@ Le plugin appelle, dans l'ordre :
 
 1. `document.inspect` pour lire les noms de corps déjà présents ;
 2. `plugin.preview` pour savoir si c'est un aperçu du dialogue ;
-3. par couche (Z) : `solid.box` pour une brique, `solid.cone` deux fois pour le trou, `solid.fillet`
-   pour les douze arêtes, puis `solid.pattern.rectangular` pour la répéter en X et Y ;
-4. pour une couche qui n'est pas un rectangle plein (L, S, U), les cellules une à une ;
-5. `solid.combine` pour joindre les couches ;
+3. pour chaque couche (Z), découpe ses cellules en rectangles : un rectangle plein (P, C) donne
+   **une seule** répétition à deux directions en X et Y, un L en donne deux (le pied et la
+   branche), etc. ;
+4. par rectangle : `solid.box` pour une brique, `solid.cone` deux fois pour le trou,
+   `solid.fillet` pour les douze arêtes, puis `solid.pattern.rectangular` en X et Y ;
+5. `solid.combine` pour joindre les rectangles d'une couche, puis une répétition en Z
+   (`solid.pattern.rectangular`) pour les couches identiques, et `solid.combine` entre couches
+   différentes ;
 6. `component.from_bodies` pour placer la pièce dans son propre composant.
 
 En **aperçu** (case Aperçu), les trous et les congés sont laissés de côté : la silhouette est la

@@ -160,16 +160,19 @@ fn u_cells(length: u32, depth: u32, height: u32) -> Vec<(i64, i64, i64)> {
 
 /// Builds the part, centres it on the origin, and puts it in its own component.
 ///
-/// The part is made one layer per Z, each layer from one brick (hole and fillets included)
-/// repeated across X and Y with `solid.pattern.rectangular`. The layers are then joined up in Z.
-/// In a live preview (`plugin.preview` answers true) the holes and fillets are left out: the
-/// shape is the same, so the preview redraws in a fraction of the time.
+/// Each layer is split into rectangles of cells; each rectangle is one brick (hole and fillets
+/// included) repeated across X and Y with a single `solid.pattern.rectangular`. Identical layers
+/// are repeated up Z with a second pattern, and the rectangles and layers are joined into one
+/// body. In a live preview (`plugin.preview` answers true) the holes and fillets are left out:
+/// the shape is the same, so the preview redraws in a fraction of the time.
 fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<String, PluginError> {
-    let body = unique_body_name(family, dims)?;
-
+    let mut cells: Vec<(i64, i64, i64)> = cells.to_vec();
+    cells.sort_unstable();
+    cells.dedup();
     if cells.is_empty() {
         return Err(invalid("size", "the part has no bricks"));
     }
+    let body = unique_body_name(family, dims)?;
     let preview = is_preview();
 
     // Centre the part on the origin: half of its extent in each direction.
@@ -189,7 +192,7 @@ fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<Stri
 
     // The cells grouped by layer (z), each layer as a list of (x, y).
     let mut layers: Vec<(i64, Vec<(i64, i64)>)> = Vec::new();
-    for &(x, y, z) in cells {
+    for &(x, y, z) in &cells {
         match layers.iter_mut().find(|(lz, _)| *lz == z) {
             Some((_, list)) => list.push((x, y)),
             None => layers.push((z, vec![(x, y)])),
@@ -197,88 +200,46 @@ fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<Stri
     }
     layers.sort_by_key(|(z, _)| *z);
 
-    let layer_body = |index: usize| -> String {
-        if index == 0 {
-            body.clone()
-        } else {
-            format!("{body}__layer{index}")
-        }
-    };
-
-    for (index, (z, plan)) in layers.iter().enumerate() {
-        let layer = layer_body(index);
-        // The layer's cells, split into horizontal runs (contiguous cells in a row). Each run is
-        // one brick repeated with a pattern; a lone cell is a run of one.
-        let runs = row_runs(plan);
-        let mut run_bodies: Vec<String> = Vec::new();
-        for (run_index, run) in runs.iter().enumerate() {
-            let start = run[0];
-            let base = [
-                start.0 as f64 * BRICK_SIZE - cx,
-                start.1 as f64 * BRICK_SIZE - cy,
-                *z as f64 * BRICK_HEIGHT - cz,
-            ];
-            let run_body = format!("{body}__r{index}_{run_index}");
-            commands::run(
-                "solid.box",
-                &json!({
-                    "length": BRICK_SIZE,
-                    "width": BRICK_SIZE,
-                    "height": BRICK_HEIGHT,
-                    "center": base,
-                    "body_name": &run_body,
-                })
-                .to_string(),
-            )?;
-            if !preview {
-                hole(&run_body, base)?;
-                fillet(&run_body, base)?;
-            }
-            if run.len() > 1 {
-                commands::run(
-                    "solid.pattern.rectangular",
-                    &json!({
-                        "bodies": [&run_body],
-                        "dir1": [1.0, 0.0, 0.0],
-                        "count1": run.len() as u32,
-                        "spacing1": BRICK_SIZE,
-                        "join": true,
-                    })
-                    .to_string(),
-                )?;
-            }
-            run_bodies.push(run_body);
-        }
-
-        // Join the runs into the layer, then give the layer the part's name.
-        if let Some((first, rest)) = run_bodies.split_first() {
-            if !rest.is_empty() {
-                commands::run(
-                    "solid.combine",
-                    &json!({
-                        "target": first,
-                        "tools": rest,
-                        "operation": "join",
-                        "keep_tools": false,
-                    })
-                    .to_string(),
-                )?;
-            }
-            if first != &layer {
-                commands::run(
-                    "body.rename",
-                    &json!({"body": first, "name": &layer}).to_string(),
-                )?;
-            }
+    // Consecutive layers with the same cells become one layer body repeated up Z.
+    let mut groups: Vec<(i64, u32, Vec<(i64, i64)>)> = Vec::new();
+    for (z, mut plan) in layers {
+        plan.sort_unstable();
+        plan.dedup();
+        match groups.last_mut() {
+            Some((_, count, last)) if *last == plan => *count += 1,
+            _ => groups.push((z, 1, plan)),
         }
     }
 
+    let mut built: Vec<String> = Vec::new();
+    for (index, (z, count, plan)) in groups.iter().enumerate() {
+        let layer = if index == 0 {
+            body.clone()
+        } else {
+            format!("{body}__layer{index}")
+        };
+        build_layer(&layer, plan, *z, cx, cy, cz, preview)?;
+        if *count > 1 {
+            commands::run(
+                "solid.pattern.rectangular",
+                &json!({
+                    "bodies": [&layer],
+                    "dir1": [0.0, 0.0, 1.0],
+                    "count1": count,
+                    "spacing1": BRICK_HEIGHT,
+                    "join": true,
+                })
+                .to_string(),
+            )?;
+        }
+        built.push(layer);
+    }
+
     // Join the layers up in Z into the one body.
-    for (index, _) in layers.iter().enumerate().skip(1) {
-        let layer = layer_body(index);
+    for layer in built.iter().skip(1) {
         commands::run(
             "solid.combine",
-            &json!({"target": &body, "tools": [&layer], "operation": "join", "keep_tools": false})
+            &json!({"target": &body, "tools": [layer], "operation": "join", "keep_tools": false})
                 .to_string(),
         )?;
     }
@@ -306,33 +267,138 @@ fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<Stri
     .to_string())
 }
 
-/// The cells of a layer split into horizontal runs: contiguous cells on the same row, left to
-/// right. Each run is one row segment, so a straight row becomes one pattern.
-fn row_runs(plan: &[(i64, i64)]) -> Vec<Vec<(i64, i64)>> {
-    let mut rows: Vec<(i64, Vec<i64>)> = Vec::new();
-    for &(x, y) in plan {
-        match rows.iter_mut().find(|(row, _)| *row == y) {
-            Some((_, xs)) => xs.push(x),
-            None => rows.push((y, vec![x])),
+/// Builds one layer as a set of rectangles. Each rectangle is one brick (hole and fillets
+/// included) repeated across X and Y with a single `solid.pattern.rectangular`; the rectangles
+/// are then joined into `name`.
+fn build_layer(
+    name: &str,
+    plan: &[(i64, i64)],
+    z: i64,
+    cx: f64,
+    cy: f64,
+    cz: f64,
+    preview: bool,
+) -> Result<(), PluginError> {
+    let mut parts: Vec<String> = Vec::new();
+    for (index, &(x, y, width, height)) in rectangles(plan).iter().enumerate() {
+        let part = if index == 0 {
+            name.to_string()
+        } else {
+            format!("{name}__rect{index}")
+        };
+        let base = [
+            x as f64 * BRICK_SIZE - cx,
+            y as f64 * BRICK_SIZE - cy,
+            z as f64 * BRICK_HEIGHT - cz,
+        ];
+        commands::run(
+            "solid.box",
+            &json!({
+                "length": BRICK_SIZE,
+                "width": BRICK_SIZE,
+                "height": BRICK_HEIGHT,
+                "center": base,
+                "body_name": &part,
+            })
+            .to_string(),
+        )?;
+        if !preview {
+            hole(&part, base)?;
+            fillet(&part, base)?;
+        }
+
+        // One pattern fills the rectangle: rows along Y, columns along X.
+        let mut pattern = json!({"bodies": [&part], "join": true});
+        let mut patterned = false;
+        if height > 1 {
+            pattern["dir1"] = json!([0.0, 1.0, 0.0]);
+            pattern["count1"] = json!(height);
+            pattern["spacing1"] = json!(BRICK_SIZE);
+            patterned = true;
+        }
+        if width > 1 {
+            if patterned {
+                pattern["dir2"] = json!([1.0, 0.0, 0.0]);
+                pattern["count2"] = json!(width);
+                pattern["spacing2"] = json!(BRICK_SIZE);
+            } else {
+                pattern["dir1"] = json!([1.0, 0.0, 0.0]);
+                pattern["count1"] = json!(width);
+                pattern["spacing1"] = json!(BRICK_SIZE);
+                patterned = true;
+            }
+        }
+        if patterned {
+            commands::run("solid.pattern.rectangular", &pattern.to_string())?;
+        }
+        parts.push(part);
+    }
+
+    if let Some((first, rest)) = parts.split_first() {
+        if !rest.is_empty() {
+            commands::run(
+                "solid.combine",
+                &json!({
+                    "target": first,
+                    "tools": rest,
+                    "operation": "join",
+                    "keep_tools": false,
+                })
+                .to_string(),
+            )?;
         }
     }
-    rows.sort_by_key(|(y, _)| *y);
-    let mut runs = Vec::new();
+    Ok(())
+}
+
+/// The cells of a layer split into rectangles of contiguous cells: a run on a row, extended down
+/// while the next row has exactly the same run. A full plate is one rectangle; an L is two.
+fn rectangles(plan: &[(i64, i64)]) -> Vec<(i64, i64, i64, i64)> {
+    use std::collections::BTreeMap;
+
+    let mut rows: BTreeMap<i64, Vec<i64>> = BTreeMap::new();
+    for &(x, y) in plan {
+        rows.entry(y).or_default().push(x);
+    }
+
+    // (x, y, width, height) in cells; `previous` keeps the last row's runs and their rectangle.
+    let mut rectangles: Vec<(i64, i64, i64, i64)> = Vec::new();
+    let mut previous: Vec<(i64, i64, usize)> = Vec::new();
     for (y, mut xs) in rows {
         xs.sort_unstable();
-        let mut run: Vec<i64> = Vec::new();
-        for x in xs {
-            if run.last().is_some_and(|last| *last + 1 != x) {
-                runs.push(run.iter().map(|cx| (*cx, y)).collect());
-                run.clear();
+        xs.dedup();
+
+        let mut runs: Vec<(i64, i64)> = Vec::new();
+        if let Some((&first, rest)) = xs.split_first() {
+            let mut start = first;
+            let mut len = 1i64;
+            for &x in rest {
+                if x == start + len {
+                    len += 1;
+                } else {
+                    runs.push((start, len));
+                    start = x;
+                    len = 1;
+                }
             }
-            run.push(x);
+            runs.push((start, len));
         }
-        if !run.is_empty() {
-            runs.push(run.iter().map(|cx| (*cx, y)).collect());
+
+        let mut current = Vec::new();
+        for (start, len) in runs {
+            if let Some(&(_, _, index)) =
+                previous.iter().find(|(px, pl, _)| *px == start && *pl == len)
+            {
+                rectangles[index].3 += 1;
+                current.push((start, len, index));
+            } else {
+                rectangles.push((start, y, len, 1));
+                current.push((start, len, rectangles.len() - 1));
+            }
         }
+        previous = current;
     }
-    runs
+    rectangles
 }
 
 /// Whether this run is a live preview of a dialog.
