@@ -27,12 +27,12 @@ et publie `hackbricks.zip` quand un tag de version est poussé.
 
 Pour publier une mise à jour :
 
-1. incrémente `version` dans `plugin.json` (par exemple `0.2.1`) ;
+1. incrémente `version` dans `plugin.json` (par exemple `0.2.2`) ;
 2. commit et push ;
-3. pousse le tag correspondant : `git tag v0.2.1 && git push origin v0.2.1`.
+3. pousse le tag correspondant : `git tag v0.2.2 && git push origin v0.2.2`.
 
 Le tag doit correspondre exactement à `v` + `version`. SolidCraft proposera alors « Update to
-0.2.1 » sur la carte du plugin.
+0.2.2 » sur la carte du plugin.
 
 ## Prérequis
 

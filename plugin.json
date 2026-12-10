@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Adds a grid of hollow, filleted HackBricks: choose how many bricks across and along.",
   "min_host_version": "0.60.0",
   "updates": {
