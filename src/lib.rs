@@ -37,7 +37,7 @@ impl Guest for Plugin {
                 ("L", l_cells(l, d, h), format!("{l}x{d}x{h}"))
             }
             "lf" => {
-                let l = count(&params, "length", 2)?;
+                let l = count(&params, "length", 4)?;
                 let w = count(&params, "width", 2)?;
                 ("LF", lf_cells(l, w), format!("{l}x{w}"))
             }

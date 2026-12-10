@@ -2,7 +2,7 @@
   "id": "hackbricks",
   "name": "HackBricks",
   "version": "0.3.0",
-  "description": "Adds HackBricks parts. C: a grid of hollow, filleted bricks, with its length, width and height.",
+  "description": "Adds HackBricks parts, each with its own button: C (a grid of hollow, filleted bricks) and LF (a flat L).",
   "min_host_version": "0.60.0",
   "updates": {
     "github": "github-cyprien/hackbricks-plugin"
@@ -54,6 +54,37 @@
         },
         "slots": [
           { "kind": "ribbon", "name": "HackBricks C" },
+          { "kind": "menu", "name": "HackBricks" }
+        ]
+      },
+      {
+        "name": "lf",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-icon": "assets/logo.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "length": {
+              "type": "integer",
+              "title": "Longueur (Y)",
+              "description": "Briques le long du pied",
+              "default": 4,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "width": {
+              "type": "integer",
+              "title": "Largeur (X)",
+              "description": "Briques de la branche",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            }
+          }
+        },
+        "slots": [
+          { "kind": "ribbon", "name": "HackBricks LF" },
           { "kind": "menu", "name": "HackBricks" }
         ]
       }
