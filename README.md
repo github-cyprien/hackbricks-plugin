@@ -17,7 +17,7 @@ Familles prévues, ajoutées une par une : **S** et **U** (en hauteur).
 ## La brique
 
 Chaque cellule est la brique HackBricks d'origine : un bloc de 8 x 8 x 4 mm, percé d'un trou en
-sablier (deux cônes qui se rejoignent à 2,6 mm), avec des chanfreins de 0,4 mm à 45° sur ses douze
+sablier (deux cônes qui se rejoignent à 2,6 mm), avec des chanfreins de 0,2 mm à 45° sur ses douze
 arêtes extérieures. Le trou pointe vers le haut, sauf dans la paroi du **L** : ses briques sont tournées
 de 90° et leur trou pointe alors vers l'horizontale (Y). Les cellules qui se touchent sont jointes
 en **un seul corps**. Les chanfreins remplacent les congés du modèle d'origine : la forme
@@ -30,7 +30,7 @@ Par exemple, **C** avec longueur = 2, largeur = 2 et hauteur = 1 fait une plaque
 Le **L** a un pied posé au sol (longueur × largeur) et une paroi au bout du pied, haute de
 `hauteur` rangées et épaisse de 4 mm. La paroi est faite d'une seule brique tournée, répétée en X
 et en Z : les copies gardent la rotation, donc leurs trous restent horizontaux. Un bloc de coin
-chanfreiné (0,8 mm) comble le raccord entre le pied et la paroi. Le tout mesure
+chanfreiné (0,4 mm) comble le raccord entre le pied et la paroi. Le tout mesure
 `largeur × 8` en X, `longueur × 8 + 4` en Y et `hauteur × 8 + 4` en Z.
 
 Chaque exécution place la pièce dans **son propre composant**, nommé d'après le corps (par exemple
