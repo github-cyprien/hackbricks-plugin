@@ -73,6 +73,13 @@
               "minimum": 1,
               "maximum": 30,
               "x-solidcraft-visible-when": { "field": "family", "in": ["C", "L", "S", "U"] }
+            },
+            "version": {
+              "type": "string",
+              "title": "Version",
+              "default": "HackBricks 0.4.0",
+              "readOnly": true,
+              "description": "Version du plugin installée"
             }
           }
         },
