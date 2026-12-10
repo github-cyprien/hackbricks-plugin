@@ -10,18 +10,26 @@ dimensions qui lui servent apparaissent en dessous.
 |---|---|
 | **C** (Cube, 3 dimensions) | Longueur (Y) × Largeur (X) × Hauteur (Z) |
 | **LF** (L à plat, 2 dimensions) | Longueur (Y) × Largeur (X) |
+| **L** (L en hauteur, 3 dimensions) | Longueur (Y) × Largeur (X) × Hauteur (Z) |
 
-Familles prévues, ajoutées une par une : **L**, **S** et **U** (en hauteur).
+Familles prévues, ajoutées une par une : **S** et **U** (en hauteur).
 
 ## La brique
 
 Chaque cellule est la brique HackBricks d'origine : un bloc de 8 x 8 x 4 mm, percé d'un trou en
 sablier (deux cônes qui se rejoignent à 2,6 mm), avec des congés de 0,4 mm sur ses douze arêtes
-extérieures. Le trou pointe toujours vers le haut. Les cellules qui se touchent sont jointes en
-**un seul corps**.
+extérieures. Le trou pointe vers le haut, sauf dans la paroi du **L** : ses briques sont tournées
+de 90° et leur trou pointe alors vers l'horizontale (Y). Les cellules qui se touchent sont jointes
+en **un seul corps**.
 
 Par exemple, **C** avec longueur = 2, largeur = 2 et hauteur = 1 fait une plaque de 2 x 2 briques
 (grille de 16 x 16 mm) ; hauteur = 2 empile une seconde couche.
+
+Le **L** a un pied posé au sol (longueur × largeur) et une paroi au bout du pied, haute de
+`hauteur` rangées et épaisse de 4 mm. La paroi est faite d'une seule brique tournée, répétée en X
+et en Z : les copies gardent la rotation, donc leurs trous restent horizontaux. Un bloc de coin
+arrondi comble le raccord entre le pied et la paroi. Le tout mesure
+`largeur × 8` en X, `longueur × 8 + 4` en Y et `hauteur × 8 + 4` en Z.
 
 Chaque exécution place la pièce dans **son propre composant**, nommé d'après le corps (par exemple
 `HackBrick C 2x2x1`), pour pouvoir la lier à une autre pièce avec une liaison.
@@ -113,6 +121,7 @@ temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 - `c-3x1x1` : C, 3 x 1 x 1 ;
 - `lf-4x2` : LF, 4 x 2 ;
 - `lf-3x3` : LF, 3 x 3 ;
+- `l-2x2x1`, `l-2x2x2`, `l-3x2x3`, `l-1x1x1` : L, avec la paroi tournée à 90° ;
 - `invalid-family` : une famille inconnue est refusée.
 
 Pour voir le détail d'un échec :
@@ -141,15 +150,17 @@ Le plugin appelle, dans l'ordre :
 
 1. `document.inspect` pour lire les noms de corps déjà présents ;
 2. `plugin.preview` pour savoir si c'est un aperçu du dialogue ;
-3. pour chaque couche (Z), découpe ses cellules en rectangles : un rectangle plein (P, C) donne
-   **une seule** répétition à deux directions en X et Y, un L en donne deux (le pied et la
-   branche), etc. ;
+3. pour C et LF, chaque couche (Z) est découpée en rectangles : un rectangle plein donne
+   **une seule** répétition à deux directions en X et Y, un LF en donne deux (le pied et la
+   branche) ;
 4. par rectangle : `solid.box` pour une brique, `solid.cone` deux fois pour le trou,
    `solid.fillet` pour les douze arêtes, puis `solid.pattern.rectangular` en X et Y ;
-5. `solid.combine` pour joindre les rectangles d'une couche, puis une répétition en Z
-   (`solid.pattern.rectangular`) pour les couches identiques, et `solid.combine` entre couches
-   différentes ;
-6. `component.from_bodies` pour placer la pièce dans son propre composant.
+5. pour L, le pied est une répétition X/Y, puis la brique de paroi est tournée de 90° avec
+   `solid.move` (axe X) et répétée en X et Z (pas de 8 mm) ; le bloc de coin arrondi est répété
+   en X ;
+6. `solid.combine` joint le pied, la paroi et les blocs de coin (ou les rectangles et couches de
+   C et LF) ;
+7. `component.from_bodies` pour placer la pièce dans son propre composant.
 
 En **aperçu** (case Aperçu), les trous et les congés sont laissés de côté : la silhouette est la
 même et le redessin est bien plus rapide. L'exécution réelle les ajoute.

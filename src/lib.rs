@@ -3,8 +3,9 @@
 //! Five families, each its own entry: C (a 3D grid), L and LF (L shaped), S and U (three
 //! segments). Every cell is the standard HackBrick: an 8 x 8 x 4 mm block with an hourglass hole
 //! through it (two cones meeting at a 2.6 mm waist) and 0.4 mm fillets on its twelve outer edges.
-//! Every hole points up (Z). Cells are one brick pitch apart (8 mm in X and Y); a part is centred
-//! on the origin, its cells joined into one body, placed in its own component.
+//! Holes point up (Z), except the L wall, whose bricks are turned 90° so its holes point along Y.
+//! Cells are one brick pitch apart (8 mm in X and Y); a part is centred on the origin, its cells
+//! joined into one body, placed in its own component.
 
 wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
@@ -40,9 +41,9 @@ impl Guest for Plugin {
             }
             "L" => {
                 let l = count(&params, "length", 2)?;
-                let d = count(&params, "depth", 2)?;
+                let w = count(&params, "width", 2)?;
                 let h = count(&params, "height", 1)?;
-                ("L", l_cells(l, d, h), format!("{l}x{d}x{h}"))
+                return make_l(l, w, h);
             }
             "LF" => {
                 let l = count(&params, "length", 4)?;
@@ -94,25 +95,6 @@ fn lf_cells(length: u32, width: u32) -> Vec<(i64, i64, i64)> {
         cells.push((0, y, 0));
     }
     for x in 1..width as i64 {
-        cells.push((x, length as i64 - 1, 0));
-    }
-    cells
-}
-
-/// L: a foot of `length` bricks along Y on the floor, a wall of `height` bricks up in Z at its
-/// end, and a branch of `depth` bricks along X leaving the wall at the floor.
-fn l_cells(length: u32, depth: u32, height: u32) -> Vec<(i64, i64, i64)> {
-    let mut cells = Vec::new();
-    // Foot along Y.
-    for y in 0..length as i64 {
-        cells.push((0, y, 0));
-    }
-    // Wall up in Z at the end of the foot.
-    for z in 1..height as i64 {
-        cells.push((0, length as i64 - 1, z));
-    }
-    // Branch along X at the floor, from the wall.
-    for x in 1..depth as i64 {
         cells.push((x, length as i64 - 1, 0));
     }
     cells
@@ -244,22 +226,136 @@ fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<Stri
         )?;
     }
 
-    // Each new HackBricks part gets its own component, so parts can be jointed to each other.
-    let moved = commands::run("component.from_bodies", &json!({"bodies": [&body]}).to_string())?;
-    let moved: Value =
-        serde_json::from_str(&moved).map_err(|e| invalid("component.from_bodies", e))?;
-    let made_component = moved
-        .get("components")
-        .and_then(Value::as_array)
-        .is_some_and(|components| !components.is_empty());
-    if !made_component {
-        return Err(invalid("component", "the new body was not made into a component"));
-    }
+    into_component(&body)?;
 
     Ok(json!({
         "family": family,
         "size": size,
         "bricks": cells.len(),
+        "preview": preview,
+        "body": &body,
+        "component": &body,
+    })
+    .to_string())
+}
+
+/// Builds the L: a foot on the floor and a wall of turned bricks at its end.
+///
+/// The foot bricks have their holes up (Z). The wall bricks are the same brick turned 90° about
+/// X, so their holes point along Y; one turned brick is repeated in X and Z with a single
+/// rectangular pattern, and the copies keep the turn. A rounded corner block fills the step under
+/// the wall. The foot, wall and corner blocks are joined into one body on the origin.
+fn make_l(length: u32, width: u32, height: u32) -> Result<String, PluginError> {
+    let dims = format!("{length}x{width}x{height}");
+    let body = unique_body_name("L", &dims)?;
+    let preview = is_preview();
+
+    // Centre of the finished part, from its extents before centring: X = width * 8 mm,
+    // Y = length * 8 + 4 mm (the wall's thickness), Z = height * 8 + 4 mm (the foot plus wall).
+    let cx = 4.0 * width as f64 - 4.0;
+    let cy = 4.0 * length as f64 - 2.0;
+    let cz = 4.0 * height as f64;
+
+    // Foot: one brick at the first cell, repeated along Y and then across X.
+    let foot = [-cx, -cy, -cz];
+    brick_up(&body, foot, preview)?;
+    let mut pattern = json!({"bodies": [&body], "join": true});
+    let mut patterned = false;
+    if length > 1 {
+        pattern["dir1"] = json!([0.0, 1.0, 0.0]);
+        pattern["count1"] = json!(length);
+        pattern["spacing1"] = json!(BRICK_SIZE);
+        patterned = true;
+    }
+    if width > 1 {
+        if patterned {
+            pattern["dir2"] = json!([1.0, 0.0, 0.0]);
+            pattern["count2"] = json!(width);
+            pattern["spacing2"] = json!(BRICK_SIZE);
+        } else {
+            pattern["dir1"] = json!([1.0, 0.0, 0.0]);
+            pattern["count1"] = json!(width);
+            pattern["spacing1"] = json!(BRICK_SIZE);
+            patterned = true;
+        }
+    }
+    if patterned {
+        commands::run("solid.pattern.rectangular", &pattern.to_string())?;
+    }
+
+    // Wall: one brick turned 90° about X, repeated up Z and then across X. Its first course
+    // stands on the foot's top (Z = 2 mm before centring) and is one brick tall (8 mm).
+    let wall = format!("{body}__wall");
+    let wall_base = [
+        -cx,
+        8.0 * length as f64 - 2.0 - cy,
+        6.0 - cz,
+    ];
+    wall_brick(&wall, wall_base, preview)?;
+    let mut wall_pattern = json!({"bodies": [&wall], "join": true});
+    let mut wall_patterned = false;
+    if height > 1 {
+        wall_pattern["dir1"] = json!([0.0, 0.0, 1.0]);
+        wall_pattern["count1"] = json!(height);
+        wall_pattern["spacing1"] = json!(BRICK_SIZE);
+        wall_patterned = true;
+    }
+    if width > 1 {
+        if wall_patterned {
+            wall_pattern["dir2"] = json!([1.0, 0.0, 0.0]);
+            wall_pattern["count2"] = json!(width);
+            wall_pattern["spacing2"] = json!(BRICK_SIZE);
+        } else {
+            wall_pattern["dir1"] = json!([1.0, 0.0, 0.0]);
+            wall_pattern["count1"] = json!(width);
+            wall_pattern["spacing1"] = json!(BRICK_SIZE);
+            wall_patterned = true;
+        }
+    }
+    if wall_patterned {
+        commands::run("solid.pattern.rectangular", &wall_pattern.to_string())?;
+    }
+
+    // Rounded corner block filling the step under the wall, one per X column. It overlaps the
+    // foot and the wall by 0.1 mm so the join is solid.
+    let corner = format!("{body}__corner");
+    let corner_base = [
+        -cx,
+        8.0 * length as f64 - 2.0 - 0.05 - cy,
+        0.05 - cz,
+    ];
+    corner_block(&corner, corner_base, preview)?;
+    if width > 1 {
+        commands::run(
+            "solid.pattern.rectangular",
+            &json!({
+                "bodies": [&corner],
+                "dir1": [1.0, 0.0, 0.0],
+                "count1": width,
+                "spacing1": BRICK_SIZE,
+                "join": true,
+            })
+            .to_string(),
+        )?;
+    }
+
+    commands::run(
+        "solid.combine",
+        &json!({
+            "target": &body,
+            "tools": [&wall, &corner],
+            "operation": "join",
+            "keep_tools": false,
+        })
+        .to_string(),
+    )?;
+
+    into_component(&body)?;
+
+    Ok(json!({
+        "family": "L",
+        "size": [width, length, height],
+        "bricks": width * (length + height),
         "preview": preview,
         "body": &body,
         "component": &body,
@@ -291,21 +387,7 @@ fn build_layer(
             y as f64 * BRICK_SIZE - cy,
             z as f64 * BRICK_HEIGHT - cz,
         ];
-        commands::run(
-            "solid.box",
-            &json!({
-                "length": BRICK_SIZE,
-                "width": BRICK_SIZE,
-                "height": BRICK_HEIGHT,
-                "center": base,
-                "body_name": &part,
-            })
-            .to_string(),
-        )?;
-        if !preview {
-            hole(&part, base)?;
-            fillet(&part, base)?;
-        }
+        brick_up(&part, base, preview)?;
 
         // One pattern fills the rectangle: rows along Y, columns along X.
         let mut pattern = json!({"bodies": [&part], "join": true});
@@ -410,6 +492,96 @@ fn is_preview() -> bool {
             .unwrap_or(false),
         Err(_) => false,
     }
+}
+
+/// Creates the standard brick centred at `b`: box, hourglass hole, and fillets on its twelve
+/// outer edges. In a preview the hole and fillets are left out.
+fn brick_up(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
+    commands::run(
+        "solid.box",
+        &json!({
+            "length": BRICK_SIZE,
+            "width": BRICK_SIZE,
+            "height": BRICK_HEIGHT,
+            "center": b,
+            "body_name": body,
+        })
+        .to_string(),
+    )?;
+    if !preview {
+        hole(body, b)?;
+        fillet(body, b)?;
+    }
+    Ok(())
+}
+
+/// The standard brick turned 90° about X, so its hole points along Y (the L wall).
+fn wall_brick(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
+    brick_up(body, b, preview)?;
+    commands::run(
+        "solid.move",
+        &json!({
+            "bodies": [body],
+            "axis": [1.0, 0.0, 0.0],
+            "angle": "90 deg",
+            "origin": b,
+        })
+        .to_string(),
+    )?;
+    Ok(())
+}
+
+/// The rounded block under an L wall: 8 x 4.1 x 4.1 mm, with 0.8 mm fillets on its edges. The
+/// extra 0.1 mm on Y and Z overlaps the foot and the wall so the join is solid.
+fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
+    const THICKNESS: f64 = 4.1;
+    commands::run(
+        "solid.box",
+        &json!({
+            "length": BRICK_SIZE,
+            "width": THICKNESS,
+            "height": THICKNESS,
+            "center": b,
+            "body_name": body,
+        })
+        .to_string(),
+    )?;
+    if !preview {
+        let hx = BRICK_SIZE / 2.0;
+        let hy = THICKNESS / 2.0;
+        let hz = THICKNESS / 2.0;
+        let e = |dx: f64, dy: f64, dz: f64| json!([b[0] + dx, b[1] + dy, b[2] + dz]);
+        commands::run(
+            "solid.fillet",
+            &json!({
+                "body": body,
+                "radius": 0.8,
+                "tangent_chain": false,
+                "edges": [
+                    e(0.0, hy, hz), e(0.0, -hy, hz), e(0.0, hy, -hz), e(0.0, -hy, -hz),
+                    e(hx, 0.0, hz), e(-hx, 0.0, hz), e(hx, 0.0, -hz), e(-hx, 0.0, -hz),
+                    e(hx, hy, 0.0), e(-hx, hy, 0.0), e(hx, -hy, 0.0), e(-hx, -hy, 0.0)
+                ],
+            })
+            .to_string(),
+        )?;
+    }
+    Ok(())
+}
+
+/// Puts the finished body in its own component, so parts can be jointed to one another.
+fn into_component(body: &str) -> Result<(), PluginError> {
+    let moved = commands::run("component.from_bodies", &json!({"bodies": [body]}).to_string())?;
+    let moved: Value =
+        serde_json::from_str(&moved).map_err(|e| invalid("component.from_bodies", e))?;
+    let made_component = moved
+        .get("components")
+        .and_then(Value::as_array)
+        .is_some_and(|components| !components.is_empty());
+    if !made_component {
+        return Err(invalid("component", "the new body was not made into a component"));
+    }
+    Ok(())
 }
 
 /// The hourglass hole through the brick centred at `b`.

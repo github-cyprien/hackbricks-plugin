@@ -1,0 +1,27 @@
+{
+  "entry": "part",
+  "description": "L 3 x 2 x 3: a foot three bricks long and two wide, with a three-course wall.",
+  "params": {
+    "family": "L",
+    "length": 3,
+    "width": 2,
+    "height": 3
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "L",
+        "size": [2, 3, 3],
+        "bricks": 12,
+        "body": "HackBrick L 3x2x3",
+        "component": "HackBrick L 3x2x3"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 1919.033410232981
+      }
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Adds HackBricks parts from one button. Choose the family (C, LF, L, S, U); the dimensions that family needs appear below. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -21,7 +21,8 @@
       "solid.combine",
       "body.rename",
       "plugin.preview",
-      "component.from_bodies"
+      "component.from_bodies",
+      "solid.move"
     ],
     "entries": [
       {
@@ -29,7 +30,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.4.3",
+          "title": "HackBricks 0.4.4",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -85,21 +86,21 @@
                 "field": "family",
                 "in": [
                   "C",
-                  "LF"
+                  "LF",
+                  "L"
                 ]
               }
             },
             "depth": {
               "type": "integer",
               "title": "Profondeur",
-              "description": "Briques de la branche (LF) ou du bras (L, S, U)",
+              "description": "Briques du bras (S, U)",
               "default": 2,
               "minimum": 1,
               "maximum": 30,
               "x-solidcraft-visible-when": {
                 "field": "family",
                 "in": [
-                  "L",
                   "S",
                   "U"
                 ]

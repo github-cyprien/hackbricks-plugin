@@ -1,0 +1,27 @@
+{
+  "entry": "part",
+  "description": "L 2 x 2 x 1: a foot two bricks long and two wide, with a one-course wall of turned bricks at its end.",
+  "params": {
+    "family": "L",
+    "length": 2,
+    "width": 2,
+    "height": 1
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "L",
+        "size": [2, 2, 1],
+        "bricks": 6,
+        "body": "HackBrick L 2x2x1",
+        "component": "HackBrick L 2x2x1"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 1081.6058170912809
+      }
+    }
+  }
+}

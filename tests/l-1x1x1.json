@@ -1,0 +1,27 @@
+{
+  "entry": "part",
+  "description": "L 1 x 1 x 1: one foot brick and one turned wall brick, the smallest L.",
+  "params": {
+    "family": "L",
+    "length": 1,
+    "width": 1,
+    "height": 1
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "L",
+        "size": [1, 1, 1],
+        "bricks": 2,
+        "body": "HackBrick L 1x1x1",
+        "component": "HackBrick L 1x1x1"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 401.2316430220236
+      }
+    }
+  }
+}
