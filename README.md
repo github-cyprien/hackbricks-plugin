@@ -134,6 +134,7 @@ Dans SolidCraft : **Preferences › Plugins › Install plugin…**, puis choisi
 | `src/lib.rs` | Code : `execute(entry, params)` reçoit le nom de l'entrée et les valeurs du formulaire. |
 | `wit/plugin.wit` | Contrat entre SolidCraft et le plugin, copié de SolidCraft 0.60.1. Ne pas modifier. |
 | `tests/*.json` | Un cas de test par fichier : entrée, paramètres, réponse et modèle attendus. |
+| `widgets-json.md` | Récapitulatif des widgets et annotations de champs JSON disponibles pour les plugins. |
 | `scripts/` | Scripts de build Linux/macOS et Windows. |
 
 Le plugin appelle, dans l'ordre :
