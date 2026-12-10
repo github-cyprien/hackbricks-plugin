@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Adds a grid of hollow, filleted HackBricks: choose how many bricks across and along.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -24,7 +24,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "x-solidcraft-icon": "assets/hackbricks.svg",
+          "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
             "width": {
