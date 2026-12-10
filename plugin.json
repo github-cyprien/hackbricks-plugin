@@ -1,8 +1,8 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.3.0",
-  "description": "Adds HackBricks parts, each with its own button: C (a grid of hollow, filleted bricks) and LF (a flat L).",
+  "version": "0.4.0",
+  "description": "Adds HackBricks parts from one button. Choose the family (C, LF, L, S, U); the dimensions that family needs appear below. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
     "github": "github-cyprien/hackbricks-plugin"
@@ -19,13 +19,26 @@
     ],
     "entries": [
       {
-        "name": "c",
+        "name": "part",
         "effect": "edit",
         "input_schema": {
           "type": "object",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
+            "family": {
+              "type": "string",
+              "title": "Famille",
+              "default": "C",
+              "description": "La forme de la pièce. Les dimensions ci-dessous changent pour s'adapter",
+              "oneOf": [
+                { "const": "C", "title": "C (Cube, 3 dimensions)", "x-solidcraft-image": "assets/families/C.png" },
+                { "const": "LF", "title": "LF (L à plat, 2 dimensions)", "x-solidcraft-image": "assets/families/LF.png" },
+                { "const": "L", "title": "L (L en hauteur, 3 dimensions)", "x-solidcraft-image": "assets/families/L.png" },
+                { "const": "S", "title": "S (S en hauteur, 3 dimensions)", "x-solidcraft-image": "assets/families/S.png" },
+                { "const": "U", "title": "U (U en hauteur, 3 dimensions)", "x-solidcraft-image": "assets/families/U.png" }
+              ]
+            },
             "length": {
               "type": "integer",
               "title": "Longueur (Y)",
@@ -38,9 +51,19 @@
               "type": "integer",
               "title": "Largeur (X)",
               "description": "Briques le long de X",
-              "default": 1,
+              "default": 2,
               "minimum": 1,
-              "maximum": 30
+              "maximum": 30,
+              "x-solidcraft-visible-when": { "field": "family", "in": ["C", "LF"] }
+            },
+            "depth": {
+              "type": "integer",
+              "title": "Profondeur",
+              "description": "Briques de la branche (LF) ou du bras (L, S, U)",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30,
+              "x-solidcraft-visible-when": { "field": "family", "in": ["L", "S", "U"] }
             },
             "height": {
               "type": "integer",
@@ -48,43 +71,13 @@
               "description": "Étages de briques le long de Z",
               "default": 1,
               "minimum": 1,
-              "maximum": 30
+              "maximum": 30,
+              "x-solidcraft-visible-when": { "field": "family", "in": ["C", "L", "S", "U"] }
             }
           }
         },
         "slots": [
-          { "kind": "ribbon", "name": "HackBricks C" },
-          { "kind": "menu", "name": "HackBricks" }
-        ]
-      },
-      {
-        "name": "lf",
-        "effect": "edit",
-        "input_schema": {
-          "type": "object",
-          "x-solidcraft-icon": "assets/logo.svg",
-          "x-solidcraft-field-order": "declared",
-          "properties": {
-            "length": {
-              "type": "integer",
-              "title": "Longueur (Y)",
-              "description": "Briques le long du pied",
-              "default": 4,
-              "minimum": 1,
-              "maximum": 30
-            },
-            "width": {
-              "type": "integer",
-              "title": "Largeur (X)",
-              "description": "Briques de la branche",
-              "default": 2,
-              "minimum": 1,
-              "maximum": 30
-            }
-          }
-        },
-        "slots": [
-          { "kind": "ribbon", "name": "HackBricks LF" },
+          { "kind": "ribbon", "name": "HackBricks" },
           { "kind": "menu", "name": "HackBricks" }
         ]
       }

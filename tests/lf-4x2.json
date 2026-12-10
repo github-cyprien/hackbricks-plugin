@@ -1,12 +1,20 @@
 {
-  "entry": "lf",
+  "entry": "part",
   "description": "LF 4 x 2: a flat L, four bricks along Y and a branch of two along X.",
-  "params": { "length": 4, "width": 2 },
+  "params": {
+    "family": "LF",
+    "length": 4,
+    "width": 2
+  },
   "expect": {
     "reply": {
       "result": {
         "family": "LF",
-        "size": [2, 4, 1],
+        "size": [
+          2,
+          4,
+          1
+        ],
         "bricks": 5,
         "body": "HackBrick LF 4x2",
         "component": "HackBrick LF 4x2"
@@ -14,7 +22,9 @@
     },
     "model": {
       "body_count": 1,
-      "total": { "volume_mm3": 697.8563276180846 }
+      "total": {
+        "volume_mm3": 697.8563276180846
+      }
     }
   }
 }

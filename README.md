@@ -1,17 +1,17 @@
 # HackBricks — plugin SolidCraft
 
-Plugin **commande** pour SolidCraft. Il ajoute les pièces HackBricks, une par famille, chacune
-avec son bouton dans le ruban et dans le menu HackBricks. Chaque famille demande les dimensions
-qui lui sont propres.
+Plugin **commande** pour SolidCraft. Il ajoute un bouton **HackBricks** dans l'onglet Model et le
+menu HackBricks. En haut du formulaire, le champ **Famille** choisit la forme de la pièce ; les
+dimensions qui lui servent apparaissent en dessous.
 
 ## Familles
 
-| Famille | Bouton | Champs |
-|---|---|---|
-| **C** (Cube, 3 dimensions) | HackBricks C | Longueur (Y) × Largeur (X) × Hauteur (Z) |
+| Famille | Dimensions |
+|---|---|
+| **C** (Cube, 3 dimensions) | Longueur (Y) × Largeur (X) × Hauteur (Z) |
+| **LF** (L à plat, 2 dimensions) | Longueur (Y) × Largeur (X) |
 
-Familles prévues, ajoutées une par une : **LF** (L à plat), **L** (L en hauteur), **S** et **U**
-(en hauteur).
+Familles prévues, ajoutées une par une : **L**, **S** et **U** (en hauteur).
 
 ## La brique
 
@@ -108,10 +108,12 @@ solidcraft-cli plugin test dist/hackbricks --require-cases
 composant WIT, sans exécuter le plugin. `plugin test` installe le paquet dans un dossier
 temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 
-- `c-2x2x1` : C, 2 x 2 x 1, une plaque de 4 briques ;
-- `c-2x2x2` : C, 2 x 2 x 2, deux couches de 4 briques ;
-- `c-3x1x1` : C, 3 x 1 x 1, une rangée de trois briques ;
-- `invalid-count` : un nombre de briques invalide est refusé.
+- `c-2x2x1` : C, 2 x 2 x 1 ;
+- `c-2x2x2` : C, 2 x 2 x 2 ;
+- `c-3x1x1` : C, 3 x 1 x 1 ;
+- `lf-4x2` : LF, 4 x 2 ;
+- `lf-3x3` : LF, 3 x 3 ;
+- `invalid-family` : une famille inconnue est refusée.
 
 Pour voir le détail d'un échec :
 
@@ -122,7 +124,7 @@ solidcraft-cli plugin test dist/hackbricks --json --out /tmp/hackbricks-tests
 ## Installer
 
 Dans SolidCraft : **Preferences › Plugins › Install plugin…**, puis choisir
-`dist/hackbricks.zip`. Le bouton **HackBricks C** apparaît dans l'onglet Model et le menu HackBricks.
+`dist/hackbricks.zip`. Le bouton **HackBricks** apparaît dans l'onglet Model et le menu HackBricks.
 
 ## Modifier le plugin
 

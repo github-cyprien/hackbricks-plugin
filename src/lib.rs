@@ -23,37 +23,45 @@ struct Plugin;
 impl Guest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
         let params: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
-        let (family, cells, dims) = match entry.as_str() {
-            "c" => {
+        if entry != "part" {
+            return Err(invalid("entry", format!("no entry `{entry}`")));
+        }
+        let family = params
+            .get("family")
+            .and_then(Value::as_str)
+            .unwrap_or("C")
+            .to_ascii_uppercase();
+        let (family, cells, dims) = match family.as_str() {
+            "C" => {
                 let l = count(&params, "length", 2)?;
-                let w = count(&params, "width", 1)?;
+                let w = count(&params, "width", 2)?;
                 let h = count(&params, "height", 1)?;
                 ("C", cube_cells(l, w, h), format!("{l}x{w}x{h}"))
             }
-            "l" => {
+            "L" => {
                 let l = count(&params, "length", 2)?;
                 let d = count(&params, "depth", 2)?;
                 let h = count(&params, "height", 1)?;
                 ("L", l_cells(l, d, h), format!("{l}x{d}x{h}"))
             }
-            "lf" => {
+            "LF" => {
                 let l = count(&params, "length", 4)?;
                 let w = count(&params, "width", 2)?;
                 ("LF", lf_cells(l, w), format!("{l}x{w}"))
             }
-            "s" => {
+            "S" => {
                 let l = count(&params, "length", 2)?;
                 let d = count(&params, "depth", 2)?;
                 let h = count(&params, "height", 1)?;
                 ("S", s_cells(l, d, h), format!("{l}x{d}x{h}"))
             }
-            "u" => {
+            "U" => {
                 let l = count(&params, "length", 2)?;
                 let d = count(&params, "depth", 2)?;
                 let h = count(&params, "height", 1)?;
                 ("U", u_cells(l, d, h), format!("{l}x{d}x{h}"))
             }
-            _ => return Err(invalid("entry", format!("no entry `{entry}`"))),
+            _ => return Err(invalid("family", format!("no family `{family}`"))),
         };
         make_part(family, &dims, &cells)
     }

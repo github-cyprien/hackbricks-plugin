@@ -1,12 +1,20 @@
 {
-  "entry": "lf",
+  "entry": "part",
   "description": "LF 3 x 3: a flat L, three bricks along Y and a branch of three along X.",
-  "params": { "length": 3, "width": 3 },
+  "params": {
+    "family": "LF",
+    "length": 3,
+    "width": 3
+  },
   "expect": {
     "reply": {
       "result": {
         "family": "LF",
-        "size": [3, 3, 1],
+        "size": [
+          3,
+          3,
+          1
+        ],
         "bricks": 5,
         "body": "HackBrick LF 3x3",
         "component": "HackBrick LF 3x3"
