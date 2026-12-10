@@ -1,9 +1,9 @@
 {
-  "entry": "brick",
+  "entry": "c",
   "description": "A count below one is refused with the field's message, and nothing is added.",
-  "params": { "width": 0, "length": 3 },
+  "params": { "length": 0, "width": 1, "height": 1 },
   "expect": {
     "error": "invalid_input",
-    "message": "must be a whole number from 1 to 50"
+    "message": "must be a whole number from 1 to 30"
   }
 }

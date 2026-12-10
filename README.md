@@ -1,24 +1,36 @@
 # HackBricks — plugin SolidCraft
 
-Plugin **commande** pour SolidCraft. Il ajoute un bouton **Brick** dans l'onglet Model et le menu
-HackBricks. Le formulaire demande :
+Plugin **commande** pour SolidCraft. Il ajoute les pièces HackBricks, une par famille, chacune
+avec son bouton dans le ruban et dans le menu HackBricks. Chaque famille demande les dimensions
+qui lui sont propres.
 
-- **Briques en largeur (X)** : nombre de briques le long de X ;
-- **Briques en longueur (Y)** : nombre de briques le long de Y.
+## Familles
 
-Il reproduit la brique du modèle d'origine (`hackbricks-models/hackbricks.sc`) : un bloc de
-8 x 8 x 4 mm, percé d'un trou en sablier (deux cônes qui se rejoignent à 2,6 mm), avec des congés
-de 0,4 mm sur ses douze arêtes extérieures, puis répété en grille. Les copies qui se touchent sont
-jointes en un seul corps.
+| Famille | Bouton | Champs |
+|---|---|---|
+| **C** (Cube, 3 dimensions) | HackBricks C | Longueur (Y) × Largeur (X) × Hauteur (Z) |
 
-Les valeurs par défaut **1 x 3** reproduisent exactement le modèle d'origine (une rangée de trois
-briques le long de Y). Pour une grille 2 x 4, mets largeur = 2 et longueur = 4.
+Familles prévues, ajoutées une par une : **LF** (L à plat), **L** (L en hauteur), **S** et **U**
+(en hauteur).
+
+## La brique
+
+Chaque cellule est la brique HackBricks d'origine : un bloc de 8 x 8 x 4 mm, percé d'un trou en
+sablier (deux cônes qui se rejoignent à 2,6 mm), avec des congés de 0,4 mm sur ses douze arêtes
+extérieures. Le trou pointe toujours vers le haut. Les cellules qui se touchent sont jointes en
+**un seul corps**.
+
+Par exemple, **C** avec longueur = 2, largeur = 2 et hauteur = 1 fait une plaque de 2 x 2 briques
+(grille de 16 x 16 mm) ; hauteur = 2 empile une seconde couche.
 
 Chaque exécution place la pièce dans **son propre composant**, nommé d'après le corps (par exemple
-`HackBrick`), pour pouvoir la lier à une autre pièce avec une liaison.
+`HackBrick C 2x2x1`), pour pouvoir la lier à une autre pièce avec une liaison.
 
-Si le design contient déjà un corps nommé `HackBrick`, le plugin prend le nom libre suivant
-(`HackBrick 2`, `HackBrick 3`, …) au lieu d'écraser l'existant.
+Si le design contient déjà un corps de ce nom, le plugin prend le nom libre suivant
+(`HackBrick C 2x2x1b`, `HackBrick C 2x2x1c`, …) au lieu d'écraser l'existant.
+
+Chaque dimension va de **1 à 30** briques.
+
 
 ## Dépôt et mises à jour
 
@@ -96,10 +108,10 @@ solidcraft-cli plugin test dist/hackbricks --require-cases
 composant WIT, sans exécuter le plugin. `plugin test` installe le paquet dans un dossier
 temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 
-- `basic-brick` : 1 x 3, le modèle d'origine ;
-- `grid-2x4` : 2 x 4, la grille dans les deux directions ;
-- `invalid-count` : un nombre de briques invalide est refusé ;
-- `on-existing` : un design qui a déjà un corps `HackBrick` reçoit `HackBrick 2`.
+- `c-2x2x1` : C, 2 x 2 x 1, une plaque de 4 briques ;
+- `c-2x2x2` : C, 2 x 2 x 2, deux couches de 4 briques ;
+- `c-3x1x1` : C, 3 x 1 x 1, une rangée de trois briques ;
+- `invalid-count` : un nombre de briques invalide est refusé.
 
 Pour voir le détail d'un échec :
 
@@ -110,7 +122,7 @@ solidcraft-cli plugin test dist/hackbricks --json --out /tmp/hackbricks-tests
 ## Installer
 
 Dans SolidCraft : **Preferences › Plugins › Install plugin…**, puis choisir
-`dist/hackbricks.zip`. Le bouton **Brick** apparaît dans l'onglet Model et le menu HackBricks.
+`dist/hackbricks.zip`. Le bouton **HackBricks C** apparaît dans l'onglet Model et le menu HackBricks.
 
 ## Modifier le plugin
 
@@ -125,10 +137,10 @@ Dans SolidCraft : **Preferences › Plugins › Install plugin…**, puis choisi
 Le plugin appelle, dans l'ordre :
 
 1. `document.inspect` pour lire les noms de corps déjà présents ;
-2. `solid.box` pour la brique de base ;
+2. `solid.box` pour la première brique ;
 3. `solid.cone` deux fois pour le trou en sablier ;
 4. `solid.fillet` pour les douze arêtes extérieures ;
-5. `solid.pattern.rectangular` pour la grille en X et Y ;
+5. pour chaque autre brique : `solid.box` en jointure, le trou, puis les congés ;
 6. `component.from_bodies` pour placer la pièce dans son propre composant.
 
 Toutes ces commandes sont listées dans `runtime.commands` de `plugin.json`. Pour en ajouter une,

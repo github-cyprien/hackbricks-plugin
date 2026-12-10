@@ -1,0 +1,20 @@
+{
+  "entry": "c",
+  "description": "C 2 x 2 x 1: two bricks along Y, two along X, one layer.",
+  "params": { "length": 2, "width": 2, "height": 1 },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "C",
+        "size": [2, 2, 1],
+        "bricks": 4,
+        "body": "HackBrick C 2x2x1",
+        "component": "HackBrick C 2x2x1"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": { "volume_mm3": 558.2850620944671 }
+    }
+  }
+}

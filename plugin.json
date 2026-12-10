@@ -1,8 +1,8 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.2.3",
-  "description": "Adds a grid of hollow, filleted HackBricks: choose how many bricks across and along.",
+  "version": "0.3.0",
+  "description": "Adds HackBricks parts. C: a grid of hollow, filleted bricks, with its length, width and height.",
   "min_host_version": "0.60.0",
   "updates": {
     "github": "github-cyprien/hackbricks-plugin"
@@ -15,46 +15,53 @@
       "solid.box",
       "solid.cone",
       "solid.fillet",
-      "solid.pattern.rectangular",
       "component.from_bodies"
     ],
     "entries": [
       {
-        "name": "brick",
+        "name": "c",
         "effect": "edit",
         "input_schema": {
           "type": "object",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
-            "width": {
-              "type": "integer",
-              "title": "Briques en largeur (X)",
-              "description": "Nombre de briques le long de X",
-              "default": 1,
-              "minimum": 1,
-              "maximum": 50
-            },
             "length": {
               "type": "integer",
-              "title": "Briques en longueur (Y)",
-              "description": "Nombre de briques le long de Y",
-              "default": 3,
+              "title": "Longueur (Y)",
+              "description": "Briques le long de Y",
+              "default": 2,
               "minimum": 1,
-              "maximum": 50
+              "maximum": 30
+            },
+            "width": {
+              "type": "integer",
+              "title": "Largeur (X)",
+              "description": "Briques le long de X",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "height": {
+              "type": "integer",
+              "title": "Hauteur (Z)",
+              "description": "Étages de briques le long de Z",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 30
             }
           }
         },
         "slots": [
-          { "kind": "ribbon", "name": "Model" },
+          { "kind": "ribbon", "name": "HackBricks C" },
           { "kind": "menu", "name": "HackBricks" }
         ]
       }
     ],
     "limits": {
       "fuel": 1000000000,
-      "memory_mib": 32,
-      "deadline_ms": 10000
+      "memory_mib": 64,
+      "deadline_ms": 30000
     }
   }
 }

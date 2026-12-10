@@ -1,0 +1,16 @@
+{
+  "entry": "c",
+  "description": "C 3 x 1 x 1: three bricks along Y, one along X, one layer.",
+  "params": { "length": 3, "width": 1, "height": 1 },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "C",
+        "size": [1, 3, 1],
+        "bricks": 3,
+        "body": "HackBrick C 3x1x1",
+        "component": "HackBrick C 3x1x1"
+      }
+    }
+  }
+}
