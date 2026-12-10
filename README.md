@@ -14,6 +14,9 @@ jointes en un seul corps.
 Les valeurs par défaut **1 x 3** reproduisent exactement le modèle d'origine (une rangée de trois
 briques le long de Y). Pour une grille 2 x 4, mets largeur = 2 et longueur = 4.
 
+Chaque exécution place la pièce dans **son propre composant**, nommé d'après le corps (par exemple
+`HackBrick`), pour pouvoir la lier à une autre pièce avec une liaison.
+
 Si le design contient déjà un corps nommé `HackBrick`, le plugin prend le nom libre suivant
 (`HackBrick 2`, `HackBrick 3`, …) au lieu d'écraser l'existant.
 
@@ -27,12 +30,12 @@ et publie `hackbricks.zip` quand un tag de version est poussé.
 
 Pour publier une mise à jour :
 
-1. incrémente `version` dans `plugin.json` (par exemple `0.2.2`) ;
+1. incrémente `version` dans `plugin.json` (par exemple `0.2.3`) ;
 2. commit et push ;
-3. pousse le tag correspondant : `git tag v0.2.2 && git push origin v0.2.2`.
+3. pousse le tag correspondant : `git tag v0.2.3 && git push origin v0.2.3`.
 
 Le tag doit correspondre exactement à `v` + `version`. SolidCraft proposera alors « Update to
-0.2.2 » sur la carte du plugin.
+0.2.3 » sur la carte du plugin.
 
 ## Prérequis
 
@@ -125,7 +128,8 @@ Le plugin appelle, dans l'ordre :
 2. `solid.box` pour la brique de base ;
 3. `solid.cone` deux fois pour le trou en sablier ;
 4. `solid.fillet` pour les douze arêtes extérieures ;
-5. `solid.pattern.rectangular` pour la grille en X et Y.
+5. `solid.pattern.rectangular` pour la grille en X et Y ;
+6. `component.from_bodies` pour placer la pièce dans son propre composant.
 
 Toutes ces commandes sont listées dans `runtime.commands` de `plugin.json`. Pour en ajouter une,
 liste-la aussi, sinon l'exécution échoue avec `permission_denied`.

@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Adds a grid of hollow, filleted HackBricks: choose how many bricks across and along.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -15,7 +15,8 @@
       "solid.box",
       "solid.cone",
       "solid.fillet",
-      "solid.pattern.rectangular"
+      "solid.pattern.rectangular",
+      "component.from_bodies"
     ],
     "entries": [
       {

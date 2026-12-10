@@ -113,10 +113,26 @@ fn make_grid(width: u32, length: u32) -> Result<String, PluginError> {
         .to_string(),
     )?;
 
+    // Each new HackBricks part gets its own component, so parts can be jointed to each other.
+    let moved = commands::run(
+        "component.from_bodies",
+        &json!({"bodies": [&body]}).to_string(),
+    )?;
+    let moved: Value =
+        serde_json::from_str(&moved).map_err(|e| invalid("component.from_bodies", e))?;
+    let made_component = moved
+        .get("components")
+        .and_then(Value::as_array)
+        .is_some_and(|components| !components.is_empty());
+    if !made_component {
+        return Err(invalid("component", "the new body was not made into a component"));
+    }
+
     Ok(json!({
         "brick": [width, length],
         "bricks": width * length,
-        "body": body,
+        "body": &body,
+        "component": &body,
     })
     .to_string())
 }

@@ -4,7 +4,12 @@
   "params": { "width": 2, "length": 4 },
   "expect": {
     "reply": {
-      "result": { "brick": [2, 4], "bricks": 8, "body": "HackBrick" }
+      "result": {
+        "brick": [2, 4],
+        "bricks": 8,
+        "body": "HackBrick",
+        "component": "HackBrick"
+      }
     },
     "model": {
       "body_count": 1,
