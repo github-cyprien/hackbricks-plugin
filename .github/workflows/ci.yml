@@ -26,6 +26,11 @@ jobs:
       # rustup reads rust-toolchain.toml and installs the toolchain and the WebAssembly target.
       - run: rustup toolchain install
 
+      - name: Format
+        run: |
+          rustup component add rustfmt
+          cargo fmt --check
+
       - uses: taiki-e/install-action@v2
         with:
           tool: wasm-tools@1.263.0

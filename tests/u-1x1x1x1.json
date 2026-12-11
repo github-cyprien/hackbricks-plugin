@@ -1,0 +1,33 @@
+{
+  "entry": "part",
+  "description": "U 1 x 1 x 1 x 1: the smallest U, one brick per arm and one wall course.",
+  "params": {
+    "family": "U",
+    "length": 1,
+    "width": 1,
+    "depth": 1,
+    "height": 1
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "U",
+        "size": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "bricks": 3,
+        "body": "HackBrick U 1x1x1x1",
+        "component": "HackBrick U 1x1x1x1"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 675.5773741140049
+      }
+    }
+  }
+}

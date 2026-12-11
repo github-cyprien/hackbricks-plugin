@@ -1,25 +1,38 @@
 //! HackBricks: generates HackBricks parts in the open design.
 //!
-//! Five families, each its own entry: C (a 3D grid), L and LF (L shaped), S and U (three
-//! segments). Every cell is the standard HackBrick: an 8 x 8 x 4 mm block with an hourglass hole
-//! through it (two cones meeting at a 2.6 mm waist) and 0.2 mm chamfers on its twelve outer edges.
-//! Holes point up (Z), except the L wall, whose bricks are turned 90° so its holes point along Y.
-//! Cells are one brick pitch apart (8 mm in X and Y); a part is centred on the origin, its cells
-//! joined into one body, placed in its own component.
+//! Five families, chosen by the `family` field of the single `part` entry: C (a 3D grid), L and
+//! LF (L shaped), S and U (three segments). Every cell is the standard HackBrick: an 8 x 8 x 4 mm
+//! block with an hourglass hole through it (two cones meeting at a 2.6 mm waist) and 0.2 mm
+//! chamfers on its twelve outer edges. Holes point up (Z), except the walls of L, S and U, whose
+//! bricks are turned 90° so their holes point along Y. L, S and U also have 8 x 4 x 4 mm junction
+//! blocks with the same chamfers. Cells are one brick pitch apart (8 mm in X and Y); a part is
+//! centred on the origin, its bricks joined into one body, placed in its own component.
 
 wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
 use craft::plugin::commands;
 use craft::plugin::types::{FieldFailure, PluginError};
 use exports::craft::plugin::entry::Guest;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 const BRICK_SIZE: f64 = 8.0;
 const BRICK_HEIGHT: f64 = 4.0;
 const CHAMFER_DISTANCE: f64 = 0.2;
-const MAX_BRICKS: u32 = 30;
+const MAX_PER_SIDE: u32 = 30;
+
+const X: [f64; 3] = [1.0, 0.0, 0.0];
+const Y: [f64; 3] = [0.0, 1.0, 0.0];
+const Z: [f64; 3] = [0.0, 0.0, 1.0];
 
 struct Plugin;
+
+/// Where the top return of a vertical part is, or none for the L.
+#[derive(Clone, Copy)]
+enum Top {
+    None,
+    Far(u32),
+    Near(u32),
+}
 
 impl Guest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
@@ -32,40 +45,125 @@ impl Guest for Plugin {
             .and_then(Value::as_str)
             .unwrap_or("C")
             .to_ascii_uppercase();
-        let (family, cells, dims) = match family.as_str() {
+        match family.as_str() {
             "C" => {
                 let l = count(&params, "length", 2)?;
                 let w = count(&params, "width", 2)?;
                 let h = count(&params, "height", 1)?;
-                ("C", cube_cells(l, w, h), format!("{l}x{w}x{h}"))
+                make_cells(
+                    "C",
+                    cube_cells(l, w, h),
+                    format!("{l}x{w}x{h}"),
+                    vec![l, w, h],
+                )
+            }
+            "LF" => {
+                let l = count(&params, "length", 4)?;
+                let w = count(&params, "width", 2)?;
+                make_cells("LF", lf_cells(l, w), format!("{l}x{w}"), vec![l, w, 1])
             }
             "L" => {
                 let l = count(&params, "length", 2)?;
                 let w = count(&params, "width", 2)?;
                 let h = count(&params, "height", 1)?;
-                return make_l(l, w, h);
+                make_vertical("L", l, w, h, Top::None, vec![l, w, h])
             }
-            "LF" => {
-                let l = count(&params, "length", 4)?;
+            "S" | "U" => {
+                let l = count(&params, "length", 2)?;
                 let w = count(&params, "width", 2)?;
-                ("LF", lf_cells(l, w), format!("{l}x{w}"))
-            }
-            "S" => {
-                let l = count(&params, "length", 2)?;
                 let d = count(&params, "depth", 2)?;
                 let h = count(&params, "height", 1)?;
-                ("S", s_cells(l, d, h), format!("{l}x{d}x{h}"))
+                let top = if family == "S" {
+                    Top::Far(d)
+                } else {
+                    Top::Near(d)
+                };
+                make_vertical(&family, l, w, h, top, vec![l, w, d, h])
             }
-            "U" => {
-                let l = count(&params, "length", 2)?;
-                let d = count(&params, "depth", 2)?;
-                let h = count(&params, "height", 1)?;
-                ("U", u_cells(l, d, h), format!("{l}x{d}x{h}"))
-            }
-            _ => return Err(invalid("family", format!("no family `{family}`"))),
-        };
-        make_part(family, &dims, &cells)
+            _ => Err(invalid("family", format!("no family `{family}`"))),
+        }
     }
+}
+
+// --- Command helpers ----------------------------------------------------------------------
+
+/// Runs a command and ignores its reply.
+fn run(command: &str, params: Value) -> Result<(), PluginError> {
+    commands::run(command, &params.to_string())?;
+    Ok(())
+}
+
+/// Runs a command and reads its JSON reply.
+fn reply(command: &str, params: Value) -> Result<Value, PluginError> {
+    let text = commands::run(command, &params.to_string())?;
+    serde_json::from_str(&text).map_err(|e| invalid(command, e))
+}
+
+/// Joins `tools` into `target`.
+fn join(target: &str, tools: &[&str]) -> Result<(), PluginError> {
+    run(
+        "solid.combine",
+        json!({
+            "target": target,
+            "tools": tools,
+            "operation": "join",
+            "keep_tools": false,
+        }),
+    )
+}
+
+/// Puts the finished body in its own component and builds the entry's reply.
+fn finish(
+    family: &str,
+    size: Vec<u32>,
+    bricks: u32,
+    preview: bool,
+    body: &str,
+) -> Result<String, PluginError> {
+    into_component(body)?;
+    Ok(json!({
+        "family": family,
+        "size": size,
+        "bricks": bricks,
+        "preview": preview,
+        "body": body,
+        "component": body,
+    })
+    .to_string())
+}
+
+/// One direction of a rectangular pattern.
+struct Repeat {
+    dir: [f64; 3],
+    count: u32,
+    spacing: f64,
+}
+
+impl Repeat {
+    fn bricks(dir: [f64; 3], count: u32) -> Self {
+        Self {
+            dir,
+            count,
+            spacing: BRICK_SIZE,
+        }
+    }
+}
+
+/// Repeats `body` along one or two directions, joining the copies into it. A direction with a
+/// count of one is skipped, so a plain brick or block is left as it is.
+fn pattern(body: &str, steps: &[Repeat]) -> Result<(), PluginError> {
+    let mut params = json!({"bodies": [body], "join": true});
+    let mut count = 0u32;
+    for step in steps.iter().filter(|step| step.count > 1) {
+        count += 1;
+        params[format!("dir{count}").as_str()] = json!(step.dir);
+        params[format!("count{count}").as_str()] = json!(step.count);
+        params[format!("spacing{count}").as_str()] = json!(step.spacing);
+    }
+    if count > 0 {
+        run("solid.pattern.rectangular", params)?;
+    }
+    Ok(())
 }
 
 // --- Cell layouts -------------------------------------------------------------------------
@@ -100,91 +198,49 @@ fn lf_cells(length: u32, width: u32) -> Vec<(i64, i64, i64)> {
     cells
 }
 
-/// S: a foot of `length` bricks along Y on the floor, a wall of `height` bricks up in Z at its
-/// end, and a return of `depth` bricks along X at the top.
-fn s_cells(length: u32, depth: u32, height: u32) -> Vec<(i64, i64, i64)> {
-    let mut cells = Vec::new();
-    // Foot along Y.
-    for y in 0..length as i64 {
-        cells.push((0, y, 0));
-    }
-    // Wall up in Z.
-    for z in 1..height as i64 {
-        cells.push((0, length as i64 - 1, z));
-    }
-    // Return along X at the top.
-    for x in 1..depth as i64 {
-        cells.push((x, length as i64 - 1, height as i64 - 1));
-    }
-    cells
+/// The smallest and largest cell index on each axis.
+struct Bounds {
+    min: [i64; 3],
+    max: [i64; 3],
 }
 
-/// U: two feet of `length` bricks along Y on the floor, and a wall of `height` bricks up in Z
-/// joining them, `depth` bricks wide along X.
-fn u_cells(length: u32, depth: u32, height: u32) -> Vec<(i64, i64, i64)> {
-    let mut cells = Vec::new();
-    // First foot along Y.
-    for y in 0..length as i64 {
-        cells.push((0, y, 0));
-    }
-    // Wall up in Z, `depth` bricks wide along X.
-    for x in 0..depth as i64 {
-        for z in 1..height as i64 {
-            cells.push((x, length as i64 - 1, z));
+impl Bounds {
+    fn of(cells: &[(i64, i64, i64)]) -> Self {
+        let mut min = [i64::MAX; 3];
+        let mut max = [i64::MIN; 3];
+        for &(x, y, z) in cells {
+            min[0] = min[0].min(x);
+            min[1] = min[1].min(y);
+            min[2] = min[2].min(z);
+            max[0] = max[0].max(x);
+            max[1] = max[1].max(y);
+            max[2] = max[2].max(z);
         }
+        Self { min, max }
     }
-    // Second foot along Y, at the far end of the wall in X.
-    for y in 0..length as i64 {
-        cells.push((depth as i64 - 1, y, 0));
+
+    /// The part's centre in mm.
+    fn centre(&self) -> [f64; 3] {
+        [
+            (self.min[0] + self.max[0]) as f64 / 2.0 * BRICK_SIZE,
+            (self.min[1] + self.max[1]) as f64 / 2.0 * BRICK_SIZE,
+            (self.min[2] + self.max[2]) as f64 / 2.0 * BRICK_HEIGHT,
+        ]
     }
-    cells
 }
 
-/// Builds the part, centres it on the origin, and puts it in its own component.
-///
-/// Each layer is split into rectangles of cells; each rectangle is one brick (hole and chamfers
-/// included) repeated across X and Y with a single `solid.pattern.rectangular`. Identical layers
-/// are repeated up Z with a second pattern, and the rectangles and layers are joined into one
-/// body. In a live preview (`plugin.preview` answers true) the holes and chamfers are left out:
-/// the shape is the same, so the preview redraws in a fraction of the time.
-fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<String, PluginError> {
-    let mut cells: Vec<(i64, i64, i64)> = cells.to_vec();
-    cells.sort_unstable();
-    cells.dedup();
-    if cells.is_empty() {
-        return Err(invalid("size", "the part has no bricks"));
+/// The cells grouped by layer (Z), identical consecutive layers merged into one group that is
+/// repeated up Z. Each group is `(z of its first layer, number of layers, plan)`.
+fn group_layers(cells: &[(i64, i64, i64)]) -> Vec<(i64, u32, Vec<(i64, i64)>)> {
+    use std::collections::BTreeMap;
+
+    let mut by_z: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
+    for &(x, y, z) in cells {
+        by_z.entry(z).or_default().push((x, y));
     }
-    let body = unique_body_name(family, dims)?;
-    let preview = is_preview();
 
-    // Centre the part on the origin: half of its extent in each direction.
-    let xs: Vec<i64> = cells.iter().map(|c| c.0).collect();
-    let ys: Vec<i64> = cells.iter().map(|c| c.1).collect();
-    let zs: Vec<i64> = cells.iter().map(|c| c.2).collect();
-    let x0 = *xs.iter().min().unwrap_or(&0);
-    let x1 = *xs.iter().max().unwrap_or(&0);
-    let y0 = *ys.iter().min().unwrap_or(&0);
-    let y1 = *ys.iter().max().unwrap_or(&0);
-    let z0 = *zs.iter().min().unwrap_or(&0);
-    let z1 = *zs.iter().max().unwrap_or(&0);
-    let size = [(x1 - x0 + 1) as u32, (y1 - y0 + 1) as u32, (z1 - z0 + 1) as u32];
-    let cx = (x0 + x1) as f64 / 2.0 * BRICK_SIZE;
-    let cy = (y0 + y1) as f64 / 2.0 * BRICK_SIZE;
-    let cz = (z0 + z1) as f64 / 2.0 * BRICK_HEIGHT;
-
-    // The cells grouped by layer (z), each layer as a list of (x, y).
-    let mut layers: Vec<(i64, Vec<(i64, i64)>)> = Vec::new();
-    for &(x, y, z) in &cells {
-        match layers.iter_mut().find(|(lz, _)| *lz == z) {
-            Some((_, list)) => list.push((x, y)),
-            None => layers.push((z, vec![(x, y)])),
-        }
-    }
-    layers.sort_by_key(|(z, _)| *z);
-
-    // Consecutive layers with the same cells become one layer body repeated up Z.
     let mut groups: Vec<(i64, u32, Vec<(i64, i64)>)> = Vec::new();
-    for (z, mut plan) in layers {
+    for (z, mut plan) in by_z {
         plan.sort_unstable();
         plan.dedup();
         match groups.last_mut() {
@@ -192,238 +248,95 @@ fn make_part(family: &str, dims: &str, cells: &[(i64, i64, i64)]) -> Result<Stri
             _ => groups.push((z, 1, plan)),
         }
     }
+    groups
+}
 
+/// Builds C and LF, whose cells are all standard bricks: each layer is split into rectangles,
+/// each rectangle is one brick repeated across X and Y, identical layers are repeated up Z, and
+/// everything is joined into one body. In a live preview (`plugin.preview` answers true) the
+/// holes and chamfers are left out: the shape is the same, so it redraws in a fraction of time.
+fn make_cells(
+    family: &str,
+    mut cells: Vec<(i64, i64, i64)>,
+    dims: String,
+    size: Vec<u32>,
+) -> Result<String, PluginError> {
+    cells.sort_unstable();
+    cells.dedup();
+    if cells.is_empty() {
+        return Err(invalid("size", "the part has no bricks"));
+    }
+    let body = unique_body_name(family, &dims)?;
+    let preview = is_preview();
+    let centre = Bounds::of(&cells).centre();
+    let bricks = cells.len() as u32;
+
+    let layers = group_layers(&cells);
     let mut built: Vec<String> = Vec::new();
-    for (index, (z, count, plan)) in groups.iter().enumerate() {
+    for (index, (z, count, plan)) in layers.iter().enumerate() {
         let layer = if index == 0 {
             body.clone()
         } else {
             format!("{body}__layer{index}")
         };
-        build_layer(&layer, plan, *z, cx, cy, cz, preview)?;
+        build_layer(&layer, plan, *z, centre, preview)?;
         if *count > 1 {
-            commands::run(
-                "solid.pattern.rectangular",
-                &json!({
-                    "bodies": [&layer],
-                    "dir1": [0.0, 0.0, 1.0],
-                    "count1": count,
-                    "spacing1": BRICK_HEIGHT,
-                    "join": true,
-                })
-                .to_string(),
+            pattern(
+                &layer,
+                &[Repeat {
+                    dir: Z,
+                    count: *count,
+                    spacing: BRICK_HEIGHT,
+                }],
             )?;
         }
         built.push(layer);
     }
 
-    // Join the layers up in Z into the one body.
-    for layer in built.iter().skip(1) {
-        commands::run(
-            "solid.combine",
-            &json!({"target": &body, "tools": [layer], "operation": "join", "keep_tools": false})
-                .to_string(),
-        )?;
+    let tools: Vec<&str> = built.iter().skip(1).map(String::as_str).collect();
+    if !tools.is_empty() {
+        join(&body, &tools)?;
     }
-
-    into_component(&body)?;
-
-    Ok(json!({
-        "family": family,
-        "size": size,
-        "bricks": cells.len(),
-        "preview": preview,
-        "body": &body,
-        "component": &body,
-    })
-    .to_string())
+    finish(family, size, bricks, preview, &body)
 }
 
-/// Builds the L: a foot on the floor and a wall of turned bricks at its end.
-///
-/// The foot bricks have their holes up (Z). The wall bricks are the same brick turned 90° about
-/// X, so their holes point along Y; one turned brick is repeated in X and Z with a single
-/// rectangular pattern, and the copies keep the turn. A rounded corner block fills the step under
-/// the wall. The foot, wall and corner blocks are joined into one body on the origin.
-fn make_l(length: u32, width: u32, height: u32) -> Result<String, PluginError> {
-    let dims = format!("{length}x{width}x{height}");
-    let body = unique_body_name("L", &dims)?;
-    let preview = is_preview();
-
-    // Centre of the finished part, from its extents before centring: X = width * 8 mm,
-    // Y = length * 8 + 4 mm (the wall's thickness), Z = height * 8 + 4 mm (the foot plus wall).
-    let cx = 4.0 * width as f64 - 4.0;
-    let cy = 4.0 * length as f64 - 2.0;
-    let cz = 4.0 * height as f64;
-
-    // Foot: one brick at the first cell, repeated along Y and then across X.
-    let foot = [-cx, -cy, -cz];
-    brick_up(&body, foot, preview)?;
-    let mut pattern = json!({"bodies": [&body], "join": true});
-    let mut patterned = false;
-    if length > 1 {
-        pattern["dir1"] = json!([0.0, 1.0, 0.0]);
-        pattern["count1"] = json!(length);
-        pattern["spacing1"] = json!(BRICK_SIZE);
-        patterned = true;
-    }
-    if width > 1 {
-        if patterned {
-            pattern["dir2"] = json!([1.0, 0.0, 0.0]);
-            pattern["count2"] = json!(width);
-            pattern["spacing2"] = json!(BRICK_SIZE);
-        } else {
-            pattern["dir1"] = json!([1.0, 0.0, 0.0]);
-            pattern["count1"] = json!(width);
-            pattern["spacing1"] = json!(BRICK_SIZE);
-            patterned = true;
-        }
-    }
-    if patterned {
-        commands::run("solid.pattern.rectangular", &pattern.to_string())?;
-    }
-
-    // Wall: one brick turned 90° about X, repeated up Z and then across X. Its first course
-    // stands on the foot's top (Z = 2 mm before centring) and is one brick tall (8 mm).
-    let wall = format!("{body}__wall");
-    let wall_base = [
-        -cx,
-        8.0 * length as f64 - 2.0 - cy,
-        6.0 - cz,
-    ];
-    wall_brick(&wall, wall_base, preview)?;
-    let mut wall_pattern = json!({"bodies": [&wall], "join": true});
-    let mut wall_patterned = false;
-    if height > 1 {
-        wall_pattern["dir1"] = json!([0.0, 0.0, 1.0]);
-        wall_pattern["count1"] = json!(height);
-        wall_pattern["spacing1"] = json!(BRICK_SIZE);
-        wall_patterned = true;
-    }
-    if width > 1 {
-        if wall_patterned {
-            wall_pattern["dir2"] = json!([1.0, 0.0, 0.0]);
-            wall_pattern["count2"] = json!(width);
-            wall_pattern["spacing2"] = json!(BRICK_SIZE);
-        } else {
-            wall_pattern["dir1"] = json!([1.0, 0.0, 0.0]);
-            wall_pattern["count1"] = json!(width);
-            wall_pattern["spacing1"] = json!(BRICK_SIZE);
-            wall_patterned = true;
-        }
-    }
-    if wall_patterned {
-        commands::run("solid.pattern.rectangular", &wall_pattern.to_string())?;
-    }
-
-    // Chamfered corner block filling the step under the wall, one per X column. It is flush with
-    // the foot's end face and the wall's bottom face, so its visible faces match the bricks.
-    let corner = format!("{body}__corner");
-    let corner_base = [-cx, 8.0 * length as f64 - 2.0 - cy, -cz];
-    corner_block(&corner, corner_base, preview)?;
-    if width > 1 {
-        commands::run(
-            "solid.pattern.rectangular",
-            &json!({
-                "bodies": [&corner],
-                "dir1": [1.0, 0.0, 0.0],
-                "count1": width,
-                "spacing1": BRICK_SIZE,
-                "join": true,
-            })
-            .to_string(),
-        )?;
-    }
-
-    commands::run(
-        "solid.combine",
-        &json!({
-            "target": &body,
-            "tools": [&wall, &corner],
-            "operation": "join",
-            "keep_tools": false,
-        })
-        .to_string(),
-    )?;
-
-    into_component(&body)?;
-
-    Ok(json!({
-        "family": "L",
-        "size": [width, length, height],
-        "bricks": width * (length + height),
-        "preview": preview,
-        "body": &body,
-        "component": &body,
-    })
-    .to_string())
-}
-
-/// Builds one layer as a set of rectangles. Each rectangle is one brick (hole and chamfers
-/// included) repeated across X and Y with a single `solid.pattern.rectangular`; the rectangles
-/// are then joined into `name`.
+/// Builds one layer: each rectangle is one brick repeated along Y and X, then the rectangles are
+/// joined into `name`.
 fn build_layer(
     name: &str,
     plan: &[(i64, i64)],
     z: i64,
-    cx: f64,
-    cy: f64,
-    cz: f64,
+    centre: [f64; 3],
     preview: bool,
 ) -> Result<(), PluginError> {
+    let rects = rectangles(plan);
     let mut parts: Vec<String> = Vec::new();
-    for (index, &(x, y, width, height)) in rectangles(plan).iter().enumerate() {
+    for (index, &(x, y, width, height)) in rects.iter().enumerate() {
         let part = if index == 0 {
             name.to_string()
         } else {
             format!("{name}__rect{index}")
         };
         let base = [
-            x as f64 * BRICK_SIZE - cx,
-            y as f64 * BRICK_SIZE - cy,
-            z as f64 * BRICK_HEIGHT - cz,
+            x as f64 * BRICK_SIZE - centre[0],
+            y as f64 * BRICK_SIZE - centre[1],
+            z as f64 * BRICK_HEIGHT - centre[2],
         ];
         brick_up(&part, base, preview)?;
-
-        // One pattern fills the rectangle: rows along Y, columns along X.
-        let mut pattern = json!({"bodies": [&part], "join": true});
-        let mut patterned = false;
-        if height > 1 {
-            pattern["dir1"] = json!([0.0, 1.0, 0.0]);
-            pattern["count1"] = json!(height);
-            pattern["spacing1"] = json!(BRICK_SIZE);
-            patterned = true;
-        }
-        if width > 1 {
-            if patterned {
-                pattern["dir2"] = json!([1.0, 0.0, 0.0]);
-                pattern["count2"] = json!(width);
-                pattern["spacing2"] = json!(BRICK_SIZE);
-            } else {
-                pattern["dir1"] = json!([1.0, 0.0, 0.0]);
-                pattern["count1"] = json!(width);
-                pattern["spacing1"] = json!(BRICK_SIZE);
-                patterned = true;
-            }
-        }
-        if patterned {
-            commands::run("solid.pattern.rectangular", &pattern.to_string())?;
-        }
+        pattern(
+            &part,
+            &[
+                Repeat::bricks(Y, height as u32),
+                Repeat::bricks(X, width as u32),
+            ],
+        )?;
         parts.push(part);
     }
 
-    if let Some((first, rest)) = parts.split_first() {
+    let tools: Vec<&str> = parts.iter().map(String::as_str).collect();
+    if let Some((first, rest)) = tools.split_first() {
         if !rest.is_empty() {
-            commands::run(
-                "solid.combine",
-                &json!({
-                    "target": first,
-                    "tools": rest,
-                    "operation": "join",
-                    "keep_tools": false,
-                })
-                .to_string(),
-            )?;
+            join(first, rest)?;
         }
     }
     Ok(())
@@ -441,68 +354,184 @@ fn rectangles(plan: &[(i64, i64)]) -> Vec<(i64, i64, i64, i64)> {
 
     // (x, y, width, height) in cells; `previous` keeps the last row's runs and their rectangle.
     let mut rectangles: Vec<(i64, i64, i64, i64)> = Vec::new();
-    let mut previous: Vec<(i64, i64, usize)> = Vec::new();
+    let mut previous: BTreeMap<(i64, i64), usize> = BTreeMap::new();
     for (y, mut xs) in rows {
         xs.sort_unstable();
         xs.dedup();
 
-        let mut runs: Vec<(i64, i64)> = Vec::new();
-        if let Some((&first, rest)) = xs.split_first() {
-            let mut start = first;
-            let mut len = 1i64;
-            for &x in rest {
-                if x == start + len {
-                    len += 1;
-                } else {
-                    runs.push((start, len));
-                    start = x;
-                    len = 1;
+        let mut current = BTreeMap::new();
+        for (start, len) in runs(&xs) {
+            let index = match previous.get(&(start, len)) {
+                Some(&index) => {
+                    rectangles[index].3 += 1;
+                    index
                 }
-            }
-            runs.push((start, len));
-        }
-
-        let mut current = Vec::new();
-        for (start, len) in runs {
-            if let Some(&(_, _, index)) =
-                previous.iter().find(|(px, pl, _)| *px == start && *pl == len)
-            {
-                rectangles[index].3 += 1;
-                current.push((start, len, index));
-            } else {
-                rectangles.push((start, y, len, 1));
-                current.push((start, len, rectangles.len() - 1));
-            }
+                None => {
+                    rectangles.push((start, y, len, 1));
+                    rectangles.len() - 1
+                }
+            };
+            current.insert((start, len), index);
         }
         previous = current;
     }
     rectangles
 }
 
+/// The maximal runs of consecutive values: `[0, 1, 2, 5]` gives `[(0, 3), (5, 1)]`.
+fn runs(xs: &[i64]) -> Vec<(i64, i64)> {
+    let mut runs = Vec::new();
+    let Some((&first, rest)) = xs.split_first() else {
+        return runs;
+    };
+    let mut start = first;
+    let mut len = 1i64;
+    for &x in rest {
+        if x == start + len {
+            len += 1;
+        } else {
+            runs.push((start, len));
+            start = x;
+            len = 1;
+        }
+    }
+    runs.push((start, len));
+    runs
+}
+
+// --- Vertical parts -----------------------------------------------------------------------
+
+/// Builds L, S and U: a foot on the floor, a wall of turned bricks at its end, and, for S and U,
+/// a return in the air on a second junction block. S puts the return on the far side of the wall,
+/// U on the foot's side.
+///
+/// `length` is the foot along Y, `width` the bricks across X, `height` the wall courses (turned
+/// bricks, 8 mm each) and `top` carries the return's bricks along Y. The foot and return are
+/// standard bricks with holes up; the wall bricks are turned 90° so their holes point along Y;
+/// the junction blocks are 8 x 4 x 4 mm with the same chamfers as the bricks. `size` is the reply
+/// size, in length x width x (depth x) height order.
+fn make_vertical(
+    family: &str,
+    length: u32,
+    width: u32,
+    height: u32,
+    top: Top,
+    size: Vec<u32>,
+) -> Result<String, PluginError> {
+    let dims = size
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join("x");
+    let body = unique_body_name(family, &dims)?;
+    let preview = is_preview();
+
+    let l = length as f64;
+    let w = width as f64;
+    let h = height as f64;
+    let depth = match top {
+        Top::None => 0,
+        Top::Far(d) | Top::Near(d) => d,
+    };
+    let foot_end = BRICK_SIZE * l;
+    let wall_far = foot_end + BRICK_HEIGHT;
+    let top_bottom = BRICK_HEIGHT + BRICK_SIZE * h;
+    let (return_min, return_max) = match top {
+        Top::None => (wall_far, wall_far),
+        Top::Far(_) => (wall_far, wall_far + BRICK_SIZE * depth as f64),
+        Top::Near(_) => (foot_end - BRICK_SIZE * depth as f64, foot_end),
+    };
+    let y_min = 0.0_f64.min(return_min);
+    let y_max = wall_far.max(return_max);
+    let z_max = if depth == 0 {
+        top_bottom
+    } else {
+        top_bottom + BRICK_HEIGHT
+    };
+    let cx = BRICK_SIZE * w / 2.0;
+    let cy = (y_min + y_max) / 2.0;
+    let cz = z_max / 2.0;
+    let at = |x: f64, y: f64, z: f64| [x - cx, y - cy, z - cz];
+    let half = BRICK_SIZE / 2.0;
+    let half_height = BRICK_HEIGHT / 2.0;
+
+    // Foot: standard bricks with holes up, along Y then across X.
+    brick_up(&body, at(half, half, half_height), preview)?;
+    pattern(
+        &body,
+        &[Repeat::bricks(Y, length), Repeat::bricks(X, width)],
+    )?;
+
+    // Bottom junction block under the wall.
+    let blocks = format!("{body}__blocks");
+    corner_block(
+        &blocks,
+        at(half, foot_end + half_height, half_height),
+        preview,
+    )?;
+    pattern(&blocks, &[Repeat::bricks(X, width)])?;
+
+    // Wall: turned bricks, holes along Y, one course every 8 mm.
+    let wall = format!("{body}__wall");
+    wall_brick(
+        &wall,
+        at(half, foot_end + half_height, BRICK_HEIGHT + half),
+        preview,
+    )?;
+    pattern(
+        &wall,
+        &[Repeat::bricks(Z, height), Repeat::bricks(X, width)],
+    )?;
+
+    let top_block = format!("{body}__top");
+    let ret = format!("{body}__return");
+    let mut tools = vec![blocks.as_str(), wall.as_str()];
+    if depth > 0 {
+        // Top junction block above the wall, then the return on top of it.
+        corner_block(
+            &top_block,
+            at(half, foot_end + half_height, top_bottom + half_height),
+            preview,
+        )?;
+        pattern(&top_block, &[Repeat::bricks(X, width)])?;
+        tools.push(top_block.as_str());
+
+        brick_up(
+            &ret,
+            at(half, return_min + half, top_bottom + half_height),
+            preview,
+        )?;
+        pattern(&ret, &[Repeat::bricks(Y, depth), Repeat::bricks(X, width)])?;
+        tools.push(ret.as_str());
+    }
+    join(&body, &tools)?;
+
+    let bricks = width * (length + depth + height);
+    finish(family, size, bricks, preview, &body)
+}
+
+// --- Bricks and commands ------------------------------------------------------------------
+
 /// Whether this run is a live preview of a dialog.
 fn is_preview() -> bool {
-    match commands::run("plugin.preview", "{}") {
-        Ok(reply) => serde_json::from_str::<Value>(&reply)
-            .ok()
-            .and_then(|v| v.get("preview").and_then(Value::as_bool))
-            .unwrap_or(false),
-        Err(_) => false,
-    }
+    reply("plugin.preview", json!({}))
+        .ok()
+        .and_then(|value| value.get("preview").and_then(Value::as_bool))
+        .unwrap_or(false)
 }
 
 /// Creates the standard brick centred at `b`: box, hourglass hole, and 45° chamfers on its twelve
 /// outer edges. In a preview the hole and chamfers are left out.
 fn brick_up(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
-    commands::run(
+    run(
         "solid.box",
-        &json!({
+        json!({
             "length": BRICK_SIZE,
             "width": BRICK_SIZE,
             "height": BRICK_HEIGHT,
             "center": b,
             "body_name": body,
-        })
-        .to_string(),
+        }),
     )?;
     if !preview {
         hole(body, b)?;
@@ -511,45 +540,43 @@ fn brick_up(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
     Ok(())
 }
 
-/// The standard brick turned 90° about X, so its hole points along Y (the L wall).
+/// The standard brick turned 90° about X, so its hole points along Y (the L, S and U walls).
 fn wall_brick(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
     brick_up(body, b, preview)?;
-    commands::run(
+    run(
         "solid.move",
-        &json!({
+        json!({
             "bodies": [body],
-            "axis": [1.0, 0.0, 0.0],
+            "axis": X,
             "angle": "90 deg",
             "origin": b,
-        })
-        .to_string(),
+        }),
     )?;
     Ok(())
 }
 
-/// The half-depth brick under an L wall: 8 x 4 x 4 mm, with the same 0.2 mm chamfers on its twelve
-/// edges as the bricks. It butts against the foot's end face and the wall's bottom face.
+/// The half-depth brick under or above an L, S or U wall: 8 x 4 x 4 mm, with the same 0.2 mm
+/// chamfers on its twelve edges as the bricks.
 fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
     const THICKNESS: f64 = BRICK_HEIGHT;
-    commands::run(
+    run(
         "solid.box",
-        &json!({
+        json!({
             "length": BRICK_SIZE,
             "width": THICKNESS,
             "height": THICKNESS,
             "center": b,
             "body_name": body,
-        })
-        .to_string(),
+        }),
     )?;
     if !preview {
         let hx = BRICK_SIZE / 2.0;
         let hy = THICKNESS / 2.0;
         let hz = THICKNESS / 2.0;
         let e = |dx: f64, dy: f64, dz: f64| json!([b[0] + dx, b[1] + dy, b[2] + dz]);
-        commands::run(
+        run(
             "solid.chamfer",
-            &json!({
+            json!({
                 "body": body,
                 "distance": CHAMFER_DISTANCE,
                 "tangent_chain": false,
@@ -558,8 +585,7 @@ fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginErro
                     e(hx, 0.0, hz), e(-hx, 0.0, hz), e(hx, 0.0, -hz), e(-hx, 0.0, -hz),
                     e(hx, hy, 0.0), e(-hx, hy, 0.0), e(hx, -hy, 0.0), e(-hx, -hy, 0.0)
                 ],
-            })
-            .to_string(),
+            }),
         )?;
     }
     Ok(())
@@ -567,24 +593,25 @@ fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginErro
 
 /// Puts the finished body in its own component, so parts can be jointed to one another.
 fn into_component(body: &str) -> Result<(), PluginError> {
-    let moved = commands::run("component.from_bodies", &json!({"bodies": [body]}).to_string())?;
-    let moved: Value =
-        serde_json::from_str(&moved).map_err(|e| invalid("component.from_bodies", e))?;
+    let moved = reply("component.from_bodies", json!({"bodies": [body]}))?;
     let made_component = moved
         .get("components")
         .and_then(Value::as_array)
         .is_some_and(|components| !components.is_empty());
     if !made_component {
-        return Err(invalid("component", "the new body was not made into a component"));
+        return Err(invalid(
+            "component",
+            "the new body was not made into a component",
+        ));
     }
     Ok(())
 }
 
 /// The hourglass hole through the brick centred at `b`.
 fn hole(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
-    commands::run(
+    run(
         "solid.cone",
-        &json!({
+        json!({
             "radius": 3.4,
             "top_radius": 2.6,
             "height": BRICK_HEIGHT / 2.0,
@@ -592,12 +619,11 @@ fn hole(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
             "axis": "Z",
             "operation": "cut",
             "targets": [body],
-        })
-        .to_string(),
+        }),
     )?;
-    commands::run(
+    run(
         "solid.cone",
-        &json!({
+        json!({
             "radius": 2.6,
             "top_radius": 3.4,
             "height": BRICK_HEIGHT / 2.0,
@@ -605,8 +631,7 @@ fn hole(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
             "axis": "Z",
             "operation": "cut",
             "targets": [body],
-        })
-        .to_string(),
+        }),
     )?;
     Ok(())
 }
@@ -615,9 +640,9 @@ fn hole(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
 /// a 45° chamfer.
 fn chamfer(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
     let e = |dx: f64, dy: f64, dz: f64| json!([b[0] + dx, b[1] + dy, b[2] + dz]);
-    commands::run(
+    run(
         "solid.chamfer",
-        &json!({
+        json!({
             "body": body,
             "distance": CHAMFER_DISTANCE,
             "tangent_chain": false,
@@ -626,27 +651,23 @@ fn chamfer(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
                 e(0.0, -4.0, -2.0), e(4.0, 0.0, -2.0), e(0.0, 4.0, -2.0), e(-4.0, 0.0, -2.0),
                 e(-4.0, -4.0, 0.0), e(4.0, -4.0, 0.0), e(4.0, 4.0, 0.0), e(-4.0, 4.0, 0.0)
             ],
-        })
-        .to_string(),
+        }),
     )?;
     Ok(())
 }
 
 /// Reads the active design's body names and returns an unused `HackBrick <family> <dims>` name,
-/// then `<name>b`, `<name>c` … when that name is already taken.
+/// then `<name>a`, `<name>b` … when that name is already taken.
 fn unique_body_name(family: &str, dims: &str) -> Result<String, PluginError> {
-    let reply = commands::run(
+    let document = reply(
         "document.inspect",
-        &json!({
+        json!({
             "bodies": "names",
             "measure": false,
             "timeline": false,
             "sketches": false,
-        })
-        .to_string(),
+        }),
     )?;
-    let document: Value =
-        serde_json::from_str(&reply).map_err(|e| invalid("document.inspect", e))?;
     let used: Vec<&str> = document
         .get("bodies")
         .and_then(Value::as_array)
@@ -657,14 +678,22 @@ fn unique_body_name(family: &str, dims: &str) -> Result<String, PluginError> {
     if !used.contains(&base.as_str()) {
         return Ok(base);
     }
-    let mut index = 2u32;
+    let mut index = 0u32;
     loop {
-        let suffix = ((b'a' + (index - 2) as u8) as char).to_string();
-        let name = format!("{base}{suffix}");
+        let name = format!("{base}{}", suffix(index));
         if !used.contains(&name.as_str()) {
             return Ok(name);
         }
         index += 1;
+    }
+}
+
+/// `a`, `b`, …, `z`, then `27`, `28`, … so the suffix never overflows and stays readable.
+fn suffix(index: u32) -> String {
+    if index < 26 {
+        char::from(b'a' + index as u8).to_string()
+    } else {
+        (index + 1).to_string()
     }
 }
 
@@ -673,11 +702,13 @@ fn count(params: &Value, field: &str, default: u32) -> Result<u32, PluginError> 
     match params.get(field) {
         None | Some(Value::Null) => Ok(default),
         Some(value) => {
-            let number = value.as_f64().ok_or_else(|| invalid(field, count_message()))?;
+            let number = value
+                .as_f64()
+                .ok_or_else(|| invalid(field, count_message()))?;
             if !number.is_finite()
                 || number.fract() != 0.0
                 || number < 1.0
-                || number > MAX_BRICKS as f64
+                || number > MAX_PER_SIDE as f64
             {
                 return Err(invalid(field, count_message()));
             }

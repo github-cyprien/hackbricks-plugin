@@ -1,0 +1,33 @@
+{
+  "entry": "part",
+  "description": "U 2 x 3 x 4 x 2: three bricks wide, a top arm longer than the bottom one and a two-course wall.",
+  "params": {
+    "family": "U",
+    "length": 2,
+    "width": 3,
+    "depth": 4,
+    "height": 2
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "U",
+        "size": [
+          2,
+          3,
+          4,
+          2
+        ],
+        "bricks": 24,
+        "body": "HackBrick U 2x3x4x2",
+        "component": "HackBrick U 2x3x4x2"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 4136.938992912039
+      }
+    }
+  }
+}

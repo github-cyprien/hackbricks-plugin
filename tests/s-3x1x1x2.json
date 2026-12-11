@@ -1,0 +1,33 @@
+{
+  "entry": "part",
+  "description": "S 3 x 1 x 1 x 2: a three-brick foot one brick wide, a two-course wall, and a one-brick return.",
+  "params": {
+    "family": "S",
+    "length": 3,
+    "width": 1,
+    "depth": 1,
+    "height": 2
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "S",
+        "size": [
+          3,
+          1,
+          1,
+          2
+        ],
+        "bricks": 6,
+        "body": "HackBrick S 3x1x1x2",
+        "component": "HackBrick S 3x1x1x2"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 1097.6187482280097
+      }
+    }
+  }
+}

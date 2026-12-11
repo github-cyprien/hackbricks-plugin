@@ -1,0 +1,33 @@
+{
+  "entry": "part",
+  "description": "S 2 x 2 x 2 x 1: a two-brick foot two bricks wide, a one-course wall, and a two-brick return on the far side.",
+  "params": {
+    "family": "S",
+    "length": 2,
+    "width": 2,
+    "depth": 2,
+    "height": 1
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "S",
+        "size": [
+          2,
+          2,
+          2,
+          1
+        ],
+        "bricks": 10,
+        "body": "HackBrick S 2x2x2x1",
+        "component": "HackBrick S 2x2x2x1"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 1913.8765803800165
+      }
+    }
+  }
+}

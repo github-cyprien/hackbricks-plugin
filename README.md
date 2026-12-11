@@ -11,15 +11,16 @@ dimensions qui lui servent apparaissent en dessous.
 | **C** (Cube, 3 dimensions) | Longueur (Y) × Largeur (X) × Hauteur (Z) |
 | **LF** (L à plat, 2 dimensions) | Longueur (Y) × Largeur (X) |
 | **L** (L en hauteur, 3 dimensions) | Longueur (Y) × Largeur (X) × Hauteur (Z) |
-
-Familles prévues, ajoutées une par une : **S** et **U** (en hauteur).
+| **S** (S en hauteur, 4 dimensions) | Longueur (pied, Y) × Largeur (X) × Profondeur (retour, Y) × Hauteur (paroi, Z) |
+| **U** (U en hauteur, 4 dimensions) | Longueur (bras bas, Y) × Largeur (X) × Profondeur (bras haut, Y) × Hauteur (paroi, Z) |
 
 ## La brique
 
 Chaque cellule est la brique HackBricks d'origine : un bloc de 8 x 8 x 4 mm, percé d'un trou en
 sablier (deux cônes qui se rejoignent à 2,6 mm), avec des chanfreins de 0,2 mm à 45° sur ses douze
-arêtes extérieures. Le trou pointe vers le haut, sauf dans la paroi du **L** : ses briques sont tournées
-de 90° et leur trou pointe alors vers l'horizontale (Y). Les cellules qui se touchent sont jointes
+arêtes extérieures. Le trou pointe vers le haut, sauf dans les parois du **L**, du **S** et du
+**U** : leurs briques sont tournées de 90° et leur trou pointe alors vers l'horizontale (Y). Les
+cellules qui se touchent sont jointes
 en **un seul corps**. Les chanfreins remplacent les congés du modèle d'origine : la forme
 s'assemble de la même façon, mais le modèle a moins de faces courbes, donc il est plus léger et
 plus rapide à calculer.
@@ -33,6 +34,12 @@ et en Z : les copies gardent la rotation, donc leurs trous restent horizontaux. 
 plein de 8 x 4 x 4 mm, chanfreiné à 0,2 mm comme les briques, comble le raccord entre le pied et la
 paroi. Le tout mesure
 `largeur × 8` en X, `longueur × 8 + 4` en Y et `hauteur × 8 + 4` en Z.
+
+Le **S** et le **U** reprennent la construction du **L** : un pied posé au sol, une paroi en
+briques tournées, et un retour en haut. Deux blocs de coin chanfreinés (un sous la paroi, un
+au-dessus) remplacent le bloc unique du L. Le **S** renvoie le retour du côté opposé au pied ; le
+**U** le renvoie du même côté. Ils mesurent `largeur × 8` en X, `longueur × 8 + 4 + profondeur × 8`
+en Y pour le S (`max(longueur, profondeur) × 8 + 4` pour le U) et `hauteur × 8 + 8` en Z.
 
 Chaque exécution place la pièce dans **son propre composant**, nommé d'après le corps (par exemple
 `HackBrick C 2x2x1`), pour pouvoir la lier à une autre pièce avec une liaison.
@@ -158,9 +165,10 @@ Le plugin appelle, dans l'ordre :
    branche) ;
 4. par rectangle : `solid.box` pour une brique, `solid.cone` deux fois pour le trou,
    `solid.chamfer` pour les douze arêtes, puis `solid.pattern.rectangular` en X et Y ;
-5. pour L, le pied est une répétition X/Y, puis la brique de paroi est tournée de 90° avec
-   `solid.move` (axe X) et répétée en X et Z (pas de 8 mm) ; le bloc de coin plein, chanfreiné à
-   0,2 mm, est répété en X ;
+5. pour L, S et U, le pied est une répétition X/Y, puis la brique de paroi est tournée de 90° avec
+   `solid.move` (axe X) et répétée en X et Z (pas de 8 mm) ; les blocs de coin pleins, chanfreinés
+   à 0,2 mm, sont répétés en X (un pour le L, deux pour le S et le U) ; le retour du S et du U est
+   une répétition X/Y posée sur le bloc du haut ;
 6. `solid.combine` joint le pied, la paroi et les blocs de coin (ou les rectangles et couches de
    C et LF) ;
 7. `component.from_bodies` pour placer la pièce dans son propre composant.
