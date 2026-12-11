@@ -30,7 +30,8 @@ Par exemple, **C** avec longueur = 2, largeur = 2 et hauteur = 1 fait une plaque
 Le **L** a un pied posé au sol (longueur × largeur) et une paroi au bout du pied, haute de
 `hauteur` rangées et épaisse de 4 mm. La paroi est faite d'une seule brique tournée, répétée en X
 et en Z : les copies gardent la rotation, donc leurs trous restent horizontaux. Un bloc de coin
-chanfreiné (0,4 mm) comble le raccord entre le pied et la paroi. Le tout mesure
+plein de 8 x 4 x 4 mm, chanfreiné à 0,2 mm comme les briques, comble le raccord entre le pied et la
+paroi. Le tout mesure
 `largeur × 8` en X, `longueur × 8 + 4` en Y et `hauteur × 8 + 4` en Z.
 
 Chaque exécution place la pièce dans **son propre composant**, nommé d'après le corps (par exemple
@@ -158,8 +159,8 @@ Le plugin appelle, dans l'ordre :
 4. par rectangle : `solid.box` pour une brique, `solid.cone` deux fois pour le trou,
    `solid.chamfer` pour les douze arêtes, puis `solid.pattern.rectangular` en X et Y ;
 5. pour L, le pied est une répétition X/Y, puis la brique de paroi est tournée de 90° avec
-   `solid.move` (axe X) et répétée en X et Z (pas de 8 mm) ; le bloc de coin chanfreiné est répété
-   en X ;
+   `solid.move` (axe X) et répétée en X et Z (pas de 8 mm) ; le bloc de coin plein, chanfreiné à
+   0,2 mm, est répété en X ;
 6. `solid.combine` joint le pied, la paroi et les blocs de coin (ou les rectangles et couches de
    C et LF) ;
 7. `component.from_bodies` pour placer la pièce dans son propre composant.

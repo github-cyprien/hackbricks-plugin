@@ -316,14 +316,10 @@ fn make_l(length: u32, width: u32, height: u32) -> Result<String, PluginError> {
         commands::run("solid.pattern.rectangular", &wall_pattern.to_string())?;
     }
 
-    // Rounded corner block filling the step under the wall, one per X column. It overlaps the
-    // foot and the wall by 0.1 mm so the join is solid.
+    // Chamfered corner block filling the step under the wall, one per X column. It is flush with
+    // the foot's end face and the wall's bottom face, so its visible faces match the bricks.
     let corner = format!("{body}__corner");
-    let corner_base = [
-        -cx,
-        8.0 * length as f64 - 2.0 - 0.05 - cy,
-        0.05 - cz,
-    ];
+    let corner_base = [-cx, 8.0 * length as f64 - 2.0 - cy, -cz];
     corner_block(&corner, corner_base, preview)?;
     if width > 1 {
         commands::run(
@@ -531,10 +527,10 @@ fn wall_brick(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError>
     Ok(())
 }
 
-/// The rounded block under an L wall: 8 x 4.1 x 4.1 mm, with 0.4 mm chamfers on its edges. The
-/// extra 0.1 mm on Y and Z overlaps the foot and the wall so the join is solid.
+/// The half-depth brick under an L wall: 8 x 4 x 4 mm, with the same 0.2 mm chamfers on its twelve
+/// edges as the bricks. It butts against the foot's end face and the wall's bottom face.
 fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
-    const THICKNESS: f64 = 4.1;
+    const THICKNESS: f64 = BRICK_HEIGHT;
     commands::run(
         "solid.box",
         &json!({
@@ -555,7 +551,7 @@ fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginErro
             "solid.chamfer",
             &json!({
                 "body": body,
-                "distance": 0.4,
+                "distance": CHAMFER_DISTANCE,
                 "tangent_chain": false,
                 "edges": [
                     e(0.0, hy, hz), e(0.0, -hy, hz), e(0.0, hy, -hz), e(0.0, -hy, -hz),
