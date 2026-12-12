@@ -14,6 +14,7 @@ dimensions qui lui servent apparaissent en dessous.
 | **S** (S en hauteur, 4 dimensions) | Longueur (pied, Y) × Largeur (X) × Profondeur (retour, Y) × Hauteur (paroi, Z) |
 | **U** (U en hauteur, 4 dimensions) | Longueur (bras bas, Y) × Largeur (X) × Profondeur (bras haut, Y) × Hauteur (paroi, Z) |
 | **T** (Twist, longueur seule) | Longueur (Y) |
+| **TC** (Twist Corner, 2 dimensions) | Longueur (bras Y) × Largeur (bras X) |
 
 ## La brique
 
@@ -50,6 +51,15 @@ comme une brique à fleur d'un bord. Le ruban « twiste » ainsi de 90° à chaq
 centrée sur l'origine et mesure `longueur × 8` en Y, 8 en X, et 8 en Z (fonds à -4, dessus à
 +4). Avec une longueur paire, la dernière brique est debout ; une longueur de 1 donne une seule
 brique à plat.
+
+Le **TC** (Twist Corner) reprend le ruban du T et le fait **tourner de 90° dans le plan** : deux
+bras, l'un de `longueur` briques le long de Y et l'autre de `largeur` briques le long de X,
+partagent la même brique de coin. Les briques debout penchent vers l'intérieur du coin (vers +X sur
+le bras Y, vers +Y sur le bras X), d'où le « corner ». La brique de coin est à plat (trou en Z) ;
+le debout du bras Y a son trou en X, celui du bras X son trou en Y. Le coin étant partagé, la pièce
+compte `longueur + largeur − 1` briques. Elle est centrée sur l'origine et mesure `largeur × 8` en
+X, `longueur × 8` en Y et 8 en Z (fonds à -4, dessus à +4) : par exemple TC 5 x 3 fait 7 briques
+dans une boîte de 24 × 40 × 8 mm.
 
 Chaque exécution place la pièce dans **son propre composant**, nommé d'après le corps (par exemple
 `HackBrick C 2x2x1`), pour pouvoir la lier à une autre pièce avec une liaison.
@@ -143,6 +153,7 @@ temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 - `lf-3x3` : LF, 3 x 3 ;
 - `l-2x2x1`, `l-2x2x2`, `l-3x2x3`, `l-1x1x1` : L, avec la paroi tournée à 90° ;
 - `t-2`, `t-3`, `t-5` : T (Twist), rubans de 2, 3 et 5 briques alternées ;
+- `tc-2-2`, `tc-3-4`, `tc-5-3` : TC (Twist Corner), deux bras partageant la brique de coin ;
 - `invalid-family` : une famille inconnue est refusée.
 
 Pour voir le détail d'un échec :
@@ -180,10 +191,11 @@ Le plugin appelle, dans l'ordre :
    `solid.move` (axe X) et répétée en X et Z (pas de 8 mm) ; les blocs de coin pleins, chanfreinés
    à 0,2 mm, sont répétés en X (un pour le L, deux pour le S et le U) ; le retour du S et du U est
    une répétition X/Y posée sur le bloc du haut ;
-5 bis. pour T, deux répétitions le long de Y au pas de 16 mm : les briques à plat (slots pairs) et
-   les briques debout, tournées de 90° avec `solid.move` (axe Y), leur trou vers X (slots impairs) ;
+5 bis. pour T (et chaque bras de TC), deux répétitions au pas de 16 mm : les briques à plat (slots
+   pairs) et les briques debout (slots impairs), tournées de 90° avec `solid.move` (axe Y, trou
+   vers X pour un bras Y ; axe X, trou vers Y pour le bras X de TC) ;
 6. `solid.combine` joint le pied, la paroi et les blocs de coin (ou les rectangles et couches de
-   C et LF, ou les briques à plat et debout de T) ;
+   C et LF, les briques à plat et debout de T, ou les deux bras de TC qui partagent le coin) ;
 7. `component.from_bodies` pour placer la pièce dans son propre composant.
 
 En **aperçu** (case Aperçu), les trous et les chanfreins sont laissés de côté : la silhouette est la

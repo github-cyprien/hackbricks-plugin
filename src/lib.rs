@@ -1,14 +1,15 @@
 //! HackBricks: generates HackBricks parts in the open design.
 //!
-//! Six families, chosen by the `family` field of the single `part` entry: C (a 3D grid), L and
-//! LF (L shaped), S and U (three segments) and T (a straight strip whose bricks alternate between
-//! flat and stood on edge). Every cell is the standard HackBrick: an 8 x 8 x 4 mm block with an
-//! hourglass hole through it (two cones meeting at a 2.6 mm waist) and 0.2 mm chamfers on its
-//! twelve outer edges. Holes point up (Z), except the walls of L, S and U, whose bricks are turned
-//! 90° so their holes point along Y, and the stood-up bricks of T, turned about Y so their holes
-//! point along X. L, S and U also have 8 x 4 x 4 mm junction blocks with the same chamfers. Cells
-//! are one brick pitch apart (8 mm in X and Y); a part is centred on the origin, its bricks joined
-//! into one body, placed in its own component.
+//! Seven families, chosen by the `family` field of the single `part` entry: C (a 3D grid), L and
+//! LF (L shaped), S and U (three segments), T (a straight strip whose bricks alternate between
+//! flat and stood on edge) and TC (the same strip turned 90° in the plan, two arms sharing a
+//! corner). Every cell is the standard HackBrick: an 8 x 8 x 4 mm block with an hourglass hole
+//! through it (two cones meeting at a 2.6 mm waist) and 0.2 mm chamfers on its twelve outer edges.
+//! Holes point up (Z), except the walls of L, S and U, whose bricks are turned 90° so their holes
+//! point along Y, the stood-up bricks of T (turned about Y, holes along X) and the stood-up bricks
+//! of the TC X arm (turned about X, holes along Y). L, S and U also have 8 x 4 x 4 mm junction
+//! blocks with the same chamfers. Cells are one brick pitch apart (8 mm in X and Y); a part is
+//! centred on the origin, its bricks joined into one body, placed in its own component.
 
 wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
@@ -85,6 +86,11 @@ impl Guest for Plugin {
             "T" => {
                 let l = count(&params, "length", 5)?;
                 make_twist("T", l)
+            }
+            "TC" => {
+                let l = count(&params, "length", 5)?;
+                let w = count(&params, "width", 3)?;
+                make_twist_corner("TC", l, w)
             }
             _ => Err(invalid("family", format!("no family `{family}`"))),
         }
@@ -518,35 +524,61 @@ fn make_vertical(
 
 // --- Twist parts --------------------------------------------------------------------------
 
-/// Builds T (Twist): a straight strip of `length` bricks along Y, one brick pitch (8 mm) apart,
-/// each turned 90° from the previous one. Even slots are flat bricks with their holes up (Z); odd
-/// slots are the same brick stood on edge, turned 90° about Y so its hole points along X. The
-/// stood-up bricks sit on the +X half (centred at x = 2). The strip is centred on the origin.
-///
-/// A flat brick and the stood-up brick after it form a touching pair; the pairs themselves touch
-/// end to end, so a pattern of pairs joins the whole strip into one body.
-fn make_twist(family: &str, length: u32) -> Result<String, PluginError> {
-    let dims = length.to_string();
-    let body = unique_body_name(family, &dims)?;
-    let preview = is_preview();
+/// Which way an arm of a twist strip runs in the plan (XY).
+#[derive(Clone, Copy)]
+enum Arm {
+    AlongY,
+    AlongX,
+}
 
-    let offset = (length as f64 - 1.0) * BRICK_SIZE / 2.0;
+/// Builds one arm of a twist strip as a single body: `length` bricks at an 8 mm pitch, the first a
+/// flat brick (hole up) centred at `(bx, by)`, then alternating flat and stood-up bricks. Along Y
+/// the stood-up bricks are turned about Y (hole along X) and sit 2 mm towards +X; along X they are
+/// turned about X (hole along Y) and sit 2 mm towards +Y. A flat brick and the stood-up brick after
+/// it form a touching pair, and the pairs touch end to end, so a pattern of pairs joins the whole
+/// arm into one body.
+fn twist_arm(
+    body: &str,
+    length: u32,
+    bx: f64,
+    by: f64,
+    along: Arm,
+    preview: bool,
+) -> Result<(), PluginError> {
     let flat_z = -BRICK_HEIGHT / 2.0;
-    let up_x = BRICK_HEIGHT / 2.0;
+    let off = BRICK_HEIGHT / 2.0;
     let pairs = length / 2;
+
+    // The centre of the brick `i` steps along the arm, on the flat plane (hole up) or stood up
+    // (2 mm towards +X along Y, towards +Y along X).
+    let at = |i: f64, up: bool| -> [f64; 3] {
+        let shift = if up { off } else { 0.0 };
+        let z = if up { 0.0 } else { flat_z };
+        match along {
+            Arm::AlongY => [bx + shift, by + i * BRICK_SIZE, z],
+            Arm::AlongX => [bx + i * BRICK_SIZE, by + shift, z],
+        }
+    };
+    let dir = match along {
+        Arm::AlongY => Y,
+        Arm::AlongX => X,
+    };
 
     if pairs > 0 {
         // First pair: a flat brick and the stood-up brick after it, joined.
-        brick_up(&body, [0.0, -offset, flat_z], preview)?;
+        brick_up(body, at(0.0, false), preview)?;
         let up = format!("{body}__up");
-        upright_brick(&up, [up_x, BRICK_SIZE - offset, 0.0], preview)?;
-        join(&body, &[up.as_str()])?;
+        match along {
+            Arm::AlongY => upright_brick(&up, at(1.0, true), preview)?,
+            Arm::AlongX => wall_brick(&up, at(1.0, true), preview)?,
+        }
+        join(body, &[up.as_str()])?;
 
-        // Repeat the pair along Y (16 mm long each, so the copies touch and merge).
+        // Repeat the pair along the arm (16 mm long each, so the copies touch and merge).
         pattern(
-            &body,
+            body,
             &[Repeat {
-                dir: Y,
+                dir,
                 count: pairs,
                 spacing: BRICK_SIZE * 2.0,
             }],
@@ -555,17 +587,48 @@ fn make_twist(family: &str, length: u32) -> Result<String, PluginError> {
 
     // An odd length ends on a flat brick after the pairs.
     if length % 2 == 1 {
+        let last = at((length - 1) as f64, false);
         if pairs == 0 {
-            brick_up(&body, [0.0, -offset, flat_z], preview)?;
+            brick_up(body, last, preview)?;
         } else {
-            let last = format!("{body}__last");
-            let y = (length - 1) as f64 * BRICK_SIZE - offset;
-            brick_up(&last, [0.0, y, flat_z], preview)?;
-            join(&body, &[last.as_str()])?;
+            let extra = format!("{body}__last");
+            brick_up(&extra, last, preview)?;
+            join(body, &[extra.as_str()])?;
         }
     }
+    Ok(())
+}
 
+/// Builds T (Twist): one straight arm of `length` bricks along Y, centred on the origin.
+fn make_twist(family: &str, length: u32) -> Result<String, PluginError> {
+    let dims = length.to_string();
+    let body = unique_body_name(family, &dims)?;
+    let preview = is_preview();
+    let cy = (length as f64 - 1.0) * BRICK_SIZE / 2.0;
+    twist_arm(&body, length, 0.0, -cy, Arm::AlongY, preview)?;
     finish(family, vec![length], length, preview, &body)
+}
+
+/// Builds TC (Twist Corner): a `length`-brick arm along Y and a `width`-brick arm along X that share
+/// the corner flat brick, so the strip turns 90° in the plan. The stood-up bricks lean towards the
+/// inside of the corner (+X on the Y arm, +Y on the X arm), as the hand-built TC-5-3 example. The
+/// corner brick is built by both arms; the union merges the two copies. Centred on the origin.
+fn make_twist_corner(family: &str, length: u32, width: u32) -> Result<String, PluginError> {
+    let dims = format!("{length}x{width}");
+    let body = unique_body_name(family, &dims)?;
+    let preview = is_preview();
+
+    // The shared corner (slot 0 of both arms) sits so the whole L is centred on the origin.
+    let bx = -((width as f64 - 1.0) * BRICK_SIZE / 2.0);
+    let by = -((length as f64 - 1.0) * BRICK_SIZE / 2.0);
+
+    twist_arm(&body, length, bx, by, Arm::AlongY, preview)?;
+    let arm_x = format!("{body}__x");
+    twist_arm(&arm_x, width, bx, by, Arm::AlongX, preview)?;
+    join(&body, &[arm_x.as_str()])?;
+
+    let bricks = length + width - 1;
+    finish(family, vec![length, width], bricks, preview, &body)
 }
 
 // --- Bricks and commands ------------------------------------------------------------------

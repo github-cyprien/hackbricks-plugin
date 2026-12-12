@@ -1,0 +1,29 @@
+{
+  "entry": "part",
+  "description": "TC 2 x 2: the smallest corner, both arms one brick after the shared corner.",
+  "params": {
+    "family": "TC",
+    "length": 2,
+    "width": 2
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "TC",
+        "size": [
+          2,
+          2
+        ],
+        "bricks": 3,
+        "body": "HackBrick TC 2x2",
+        "component": "HackBrick TC 2x2"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 422.0413741140048
+      }
+    }
+  }
+}

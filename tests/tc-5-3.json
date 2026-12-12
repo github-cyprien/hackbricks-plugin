@@ -1,0 +1,29 @@
+{
+  "entry": "part",
+  "description": "TC 5 x 3: the twist strip turns 90° in the plan, 5 bricks along Y and 3 along X sharing the corner brick.",
+  "params": {
+    "family": "TC",
+    "length": 5,
+    "width": 3
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "TC",
+        "size": [
+          5,
+          3
+        ],
+        "bricks": 7,
+        "body": "HackBrick TC 5x3",
+        "component": "HackBrick TC 5x3"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 984.7632062660115
+      }
+    }
+  }
+}

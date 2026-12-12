@@ -1,0 +1,29 @@
+{
+  "entry": "part",
+  "description": "TC 3 x 4: a short Y arm and a longer X arm, sharing the corner.",
+  "params": {
+    "family": "TC",
+    "length": 3,
+    "width": 4
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "TC",
+        "size": [
+          3,
+          4
+        ],
+        "bricks": 6,
+        "body": "HackBrick TC 3x4",
+        "component": "HackBrick TC 3x4"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 844.0827482280096
+      }
+    }
+  }
+}
