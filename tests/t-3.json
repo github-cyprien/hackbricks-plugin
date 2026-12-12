@@ -1,0 +1,27 @@
+{
+  "entry": "part",
+  "description": "T 3: flat, stood-up, flat; the strip twists 90° at each brick.",
+  "params": {
+    "family": "T",
+    "length": 3
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "T",
+        "size": [
+          3
+        ],
+        "bricks": 3,
+        "body": "HackBrick T 3",
+        "component": "HackBrick T 3"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 422.0413741140052
+      }
+    }
+  }
+}

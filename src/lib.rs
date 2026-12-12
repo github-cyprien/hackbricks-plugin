@@ -1,12 +1,14 @@
 //! HackBricks: generates HackBricks parts in the open design.
 //!
-//! Five families, chosen by the `family` field of the single `part` entry: C (a 3D grid), L and
-//! LF (L shaped), S and U (three segments). Every cell is the standard HackBrick: an 8 x 8 x 4 mm
-//! block with an hourglass hole through it (two cones meeting at a 2.6 mm waist) and 0.2 mm
-//! chamfers on its twelve outer edges. Holes point up (Z), except the walls of L, S and U, whose
-//! bricks are turned 90° so their holes point along Y. L, S and U also have 8 x 4 x 4 mm junction
-//! blocks with the same chamfers. Cells are one brick pitch apart (8 mm in X and Y); a part is
-//! centred on the origin, its bricks joined into one body, placed in its own component.
+//! Six families, chosen by the `family` field of the single `part` entry: C (a 3D grid), L and
+//! LF (L shaped), S and U (three segments) and T (a straight strip whose bricks alternate between
+//! flat and stood on edge). Every cell is the standard HackBrick: an 8 x 8 x 4 mm block with an
+//! hourglass hole through it (two cones meeting at a 2.6 mm waist) and 0.2 mm chamfers on its
+//! twelve outer edges. Holes point up (Z), except the walls of L, S and U, whose bricks are turned
+//! 90° so their holes point along Y, and the stood-up bricks of T, turned about Y so their holes
+//! point along X. L, S and U also have 8 x 4 x 4 mm junction blocks with the same chamfers. Cells
+//! are one brick pitch apart (8 mm in X and Y); a part is centred on the origin, its bricks joined
+//! into one body, placed in its own component.
 
 wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
@@ -79,6 +81,10 @@ impl Guest for Plugin {
                     Top::Near(d)
                 };
                 make_vertical(&family, l, w, h, top, vec![l, w, d, h])
+            }
+            "T" => {
+                let l = count(&params, "length", 5)?;
+                make_twist("T", l)
             }
             _ => Err(invalid("family", format!("no family `{family}`"))),
         }
@@ -510,6 +516,58 @@ fn make_vertical(
     finish(family, size, bricks, preview, &body)
 }
 
+// --- Twist parts --------------------------------------------------------------------------
+
+/// Builds T (Twist): a straight strip of `length` bricks along Y, one brick pitch (8 mm) apart,
+/// each turned 90° from the previous one. Even slots are flat bricks with their holes up (Z); odd
+/// slots are the same brick stood on edge, turned 90° about Y so its hole points along X. The
+/// stood-up bricks sit on the +X half (centred at x = 2). The strip is centred on the origin.
+///
+/// A flat brick and the stood-up brick after it form a touching pair; the pairs themselves touch
+/// end to end, so a pattern of pairs joins the whole strip into one body.
+fn make_twist(family: &str, length: u32) -> Result<String, PluginError> {
+    let dims = length.to_string();
+    let body = unique_body_name(family, &dims)?;
+    let preview = is_preview();
+
+    let offset = (length as f64 - 1.0) * BRICK_SIZE / 2.0;
+    let flat_z = -BRICK_HEIGHT / 2.0;
+    let up_x = BRICK_HEIGHT / 2.0;
+    let pairs = length / 2;
+
+    if pairs > 0 {
+        // First pair: a flat brick and the stood-up brick after it, joined.
+        brick_up(&body, [0.0, -offset, flat_z], preview)?;
+        let up = format!("{body}__up");
+        upright_brick(&up, [up_x, BRICK_SIZE - offset, 0.0], preview)?;
+        join(&body, &[up.as_str()])?;
+
+        // Repeat the pair along Y (16 mm long each, so the copies touch and merge).
+        pattern(
+            &body,
+            &[Repeat {
+                dir: Y,
+                count: pairs,
+                spacing: BRICK_SIZE * 2.0,
+            }],
+        )?;
+    }
+
+    // An odd length ends on a flat brick after the pairs.
+    if length % 2 == 1 {
+        if pairs == 0 {
+            brick_up(&body, [0.0, -offset, flat_z], preview)?;
+        } else {
+            let last = format!("{body}__last");
+            let y = (length - 1) as f64 * BRICK_SIZE - offset;
+            brick_up(&last, [0.0, y, flat_z], preview)?;
+            join(&body, &[last.as_str()])?;
+        }
+    }
+
+    finish(family, vec![length], length, preview, &body)
+}
+
 // --- Bricks and commands ------------------------------------------------------------------
 
 /// Whether this run is a live preview of a dialog.
@@ -548,6 +606,22 @@ fn wall_brick(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError>
         json!({
             "bodies": [body],
             "axis": X,
+            "angle": "90 deg",
+            "origin": b,
+        }),
+    )?;
+    Ok(())
+}
+
+/// The standard brick turned 90° about Y, so its hole points along X (the stood-up T bricks). The
+/// brick is built at `b`, then turned about its own centre, so it stays there.
+fn upright_brick(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
+    brick_up(body, b, preview)?;
+    run(
+        "solid.move",
+        json!({
+            "bodies": [body],
+            "axis": Y,
             "angle": "90 deg",
             "origin": b,
         }),

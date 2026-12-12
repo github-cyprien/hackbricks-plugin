@@ -1,0 +1,27 @@
+{
+  "entry": "part",
+  "description": "T 5: five bricks along Y, alternating flat and stood-up, as the hand-built hackbricks-T-5.sc example.",
+  "params": {
+    "family": "T",
+    "length": 5
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "T",
+        "size": [
+          5
+        ],
+        "bricks": 5,
+        "body": "HackBrick T 5",
+        "component": "HackBrick T 5"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 703.402290190008
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "entry": "part",
+  "description": "T 2: one flat brick (hole up) and one stood-up brick (hole along X), holes 90° apart.",
+  "params": {
+    "family": "T",
+    "length": 2
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "T",
+        "size": [
+          2
+        ],
+        "bricks": 2,
+        "body": "HackBrick T 2",
+        "component": "HackBrick T 2"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 281.3609160760032
+      }
+    }
+  }
+}
