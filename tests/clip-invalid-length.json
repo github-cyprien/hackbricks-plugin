@@ -1,0 +1,12 @@
+{
+  "entry": "clip",
+  "description": "A locker length outside 2 to 8 is refused, and nothing is added.",
+  "params": {
+    "type": "locker",
+    "length": 12
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "from 2 to 8"
+  }
+}

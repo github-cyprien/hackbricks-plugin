@@ -1,0 +1,25 @@
+{
+  "entry": "clip",
+  "description": "Locker 2 strong: the same peg with a 1.5 x 1.5 x 0.6 mm notch in the top centre.",
+  "params": {
+    "type": "locker_strong",
+    "length": 2
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "locker_strong",
+        "length": 2,
+        "strong": true,
+        "body": "HackBrick Locker 2 strong",
+        "component": "HackBrick Locker 2 strong"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 75.9615848061
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 //! HackBricks: generates HackBricks parts in the open design.
 //!
-//! Seven families, chosen by the `family` field of the single `part` entry: C (a 3D grid), L and
+//! The `part` entry makes a HackBrick part: seven families, chosen by `family`: C (a 3D grid), L and
 //! LF (L shaped), S and U (three segments), T (a straight strip whose bricks alternate between
 //! flat and stood on edge) and TC (the same strip turned 90° in the plan, two arms sharing a
 //! corner). Every cell is the standard HackBrick: an 8 x 8 x 4 mm block with an hourglass hole
@@ -10,6 +10,10 @@
 //! of the TC X arm (turned about X, holes along Y). L, S and U also have 8 x 4 x 4 mm junction
 //! blocks with the same chamfers. Cells are one brick pitch apart (8 mm in X and Y); a part is
 //! centred on the origin, its bricks joined into one body, placed in its own component.
+//!
+//! The `clip` entry makes the pieces that lock parts together, starting with the `locker`: a
+//! vertical peg, Ø 5.3 mm, tapering from 1.8 mm wide at the bottom to 3.1 mm at the top, with an
+//! optional notch in the top; `length` sets its height, 4 × length − 1.8 mm.
 
 wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
@@ -22,6 +26,18 @@ const BRICK_SIZE: f64 = 8.0;
 const BRICK_HEIGHT: f64 = 4.0;
 const CHAMFER_DISTANCE: f64 = 0.2;
 const MAX_PER_SIDE: u32 = 30;
+
+// The locker: a vertical peg, Ø 5.3 mm, tapering from 1.8 mm wide at the bottom to 3.1 mm at the
+// top; `length` units of 4 mm less the 1.8 mm base give its height. The strong version has a
+// 1.5 x 1.5 x 0.6 mm notch cut into the top centre.
+const LOCKER_RADIUS: f64 = 2.65;
+const LOCKER_HALF_BOTTOM: f64 = 0.9;
+const LOCKER_HALF_TOP: f64 = 1.55;
+const LOCKER_CUT_LENGTH: f64 = 20.0;
+const LOCKER_CUT_WIDTH: f64 = 12.0;
+const LOCKER_CUT_Z_PAD: f64 = 2.0;
+const LOCKER_NOTCH: f64 = 1.5;
+const LOCKER_NOTCH_DEPTH: f64 = 0.6;
 
 const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
@@ -40,60 +56,66 @@ enum Top {
 impl Guest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
         let params: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
-        if entry != "part" {
-            return Err(invalid("entry", format!("no entry `{entry}`")));
+        match entry.as_str() {
+            "part" => make_part(&params),
+            "clip" => make_clip(&params),
+            _ => Err(invalid("entry", format!("no entry `{entry}`"))),
         }
-        let family = params
-            .get("family")
-            .and_then(Value::as_str)
-            .unwrap_or("C")
-            .to_ascii_uppercase();
-        match family.as_str() {
-            "C" => {
-                let l = count(&params, "length", 2)?;
-                let w = count(&params, "width", 2)?;
-                let h = count(&params, "height", 1)?;
-                make_cells(
-                    "C",
-                    cube_cells(l, w, h),
-                    format!("{l}x{w}x{h}"),
-                    vec![l, w, h],
-                )
-            }
-            "LF" => {
-                let l = count(&params, "length", 4)?;
-                let w = count(&params, "width", 2)?;
-                make_cells("LF", lf_cells(l, w), format!("{l}x{w}"), vec![l, w, 1])
-            }
-            "L" => {
-                let l = count(&params, "length", 2)?;
-                let w = count(&params, "width", 2)?;
-                let h = count(&params, "height", 1)?;
-                make_vertical("L", l, w, h, Top::None, vec![l, w, h])
-            }
-            "S" | "U" => {
-                let l = count(&params, "length", 2)?;
-                let w = count(&params, "width", 2)?;
-                let d = count(&params, "depth", 2)?;
-                let h = count(&params, "height", 1)?;
-                let top = if family == "S" {
-                    Top::Far(d)
-                } else {
-                    Top::Near(d)
-                };
-                make_vertical(&family, l, w, h, top, vec![l, w, d, h])
-            }
-            "T" => {
-                let l = count(&params, "length", 5)?;
-                make_twist("T", l)
-            }
-            "TC" => {
-                let l = count(&params, "length", 5)?;
-                let w = count(&params, "width", 3)?;
-                make_twist_corner("TC", l, w)
-            }
-            _ => Err(invalid("family", format!("no family `{family}`"))),
+    }
+}
+
+/// The `part` entry: a HackBrick part from its `family`.
+fn make_part(params: &Value) -> Result<String, PluginError> {
+    let family = params
+        .get("family")
+        .and_then(Value::as_str)
+        .unwrap_or("C")
+        .to_ascii_uppercase();
+    match family.as_str() {
+        "C" => {
+            let l = count(params, "length", 2)?;
+            let w = count(params, "width", 2)?;
+            let h = count(params, "height", 1)?;
+            make_cells(
+                "C",
+                cube_cells(l, w, h),
+                format!("{l}x{w}x{h}"),
+                vec![l, w, h],
+            )
         }
+        "LF" => {
+            let l = count(params, "length", 4)?;
+            let w = count(params, "width", 2)?;
+            make_cells("LF", lf_cells(l, w), format!("{l}x{w}"), vec![l, w, 1])
+        }
+        "L" => {
+            let l = count(params, "length", 2)?;
+            let w = count(params, "width", 2)?;
+            let h = count(params, "height", 1)?;
+            make_vertical("L", l, w, h, Top::None, vec![l, w, h])
+        }
+        "S" | "U" => {
+            let l = count(params, "length", 2)?;
+            let w = count(params, "width", 2)?;
+            let d = count(params, "depth", 2)?;
+            let h = count(params, "height", 1)?;
+            let top = if family == "S" {
+                Top::Far(d)
+            } else {
+                Top::Near(d)
+            };
+            make_vertical(&family, l, w, h, top, vec![l, w, d, h])
+        }
+        "T" => {
+            let l = count(params, "length", 5)?;
+            make_twist("T", l)
+        }
+        "TC" => {
+            let l = count(params, "length", 5)?;
+            let w = count(params, "width", 3)?;
+            make_twist_corner("TC", l, w)
+        }
+        _ => Err(invalid("family", format!("no family `{family}`"))),
     }
 }
 
@@ -631,6 +653,125 @@ fn make_twist_corner(family: &str, length: u32, width: u32) -> Result<String, Pl
     finish(family, vec![length, width], bricks, preview, &body)
 }
 
+// --- Clips ---------------------------------------------------------------------------------
+//
+// The `clip` entry holds the pieces that lock HackBricks to one another. It starts with the
+// locker, the vertical peg that goes into a clip's trapezoidal slot; the clip types come next.
+
+/// The `clip` entry: picks the piece from its `type`.
+fn make_clip(params: &Value) -> Result<String, PluginError> {
+    let kind = params
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or("locker")
+        .to_ascii_lowercase();
+    match kind.as_str() {
+        "locker" => make_locker(count_range(params, "length", 3, 2, 8)?, false),
+        "locker_strong" => make_locker(count_range(params, "length", 3, 2, 8)?, true),
+        _ => Err(invalid("type", format!("no clip type `{kind}`"))),
+    }
+}
+
+/// Builds a locker: a vertical cylinder Ø 5.3 mm whose cross-section is a trapezoid that widens
+/// upwards (1.8 mm at the bottom, 3.1 mm at the top), so the front and back stay round while the
+/// two sides taper. `length` sets the height (4 × length − 1.8 mm). `strong` cuts a 1.5 × 1.5 ×
+/// 0.6 mm notch in the top centre. Centred on the origin, placed in its own component.
+fn make_locker(length: u32, strong: bool) -> Result<String, PluginError> {
+    let height = 4.0 * length as f64 - 1.8;
+    let dims = if strong {
+        format!("{length} strong")
+    } else {
+        length.to_string()
+    };
+    let body = unique_body_name("Locker", &dims)?;
+
+    run(
+        "solid.cylinder",
+        json!({
+            "radius": LOCKER_RADIUS,
+            "height": height,
+            "base": [0.0, 0.0, -height / 2.0],
+            "axis": "Z",
+            "body_name": body,
+        }),
+    )?;
+
+    // Cut the two flat sides with a big box whose inner face goes through the trapezoid's bottom
+    // corner, turned about Y so it also goes through the top corner (0.65 mm further out). The
+    // turn is about the bottom corner, at -height/2. solid.move reads a bare number as degrees,
+    // so the angle is given with its unit.
+    let angle = (LOCKER_HALF_TOP - LOCKER_HALF_BOTTOM)
+        .atan2(height)
+        .to_degrees();
+    let mut tools: Vec<String> = Vec::new();
+    for (side, suffix) in [(1.0_f64, "__cut_plus"), (-1.0_f64, "__cut_minus")] {
+        let tool = format!("{body}{suffix}");
+        let inner = side * LOCKER_HALF_BOTTOM;
+        run(
+            "solid.box",
+            json!({
+                "length": LOCKER_CUT_LENGTH,
+                "width": LOCKER_CUT_WIDTH,
+                "height": height + 2.0 * LOCKER_CUT_Z_PAD,
+                "center": [inner + side * LOCKER_CUT_LENGTH / 2.0, 0.0, 0.0],
+                "body_name": tool,
+            }),
+        )?;
+        run(
+            "solid.move",
+            json!({
+                "bodies": [tool],
+                "axis": Y,
+                "angle": format!("{} deg", side * angle),
+                "origin": [inner, 0.0, -height / 2.0],
+            }),
+        )?;
+        tools.push(tool);
+    }
+    run(
+        "solid.combine",
+        json!({
+            "target": body,
+            "tools": tools,
+            "operation": "cut",
+            "keep_tools": false,
+        }),
+    )?;
+
+    if strong {
+        let notch = format!("{body}__notch");
+        run(
+            "solid.box",
+            json!({
+                "length": LOCKER_NOTCH,
+                "width": LOCKER_NOTCH,
+                "height": LOCKER_NOTCH_DEPTH,
+                "center": [0.0, 0.0, height / 2.0 - LOCKER_NOTCH_DEPTH / 2.0],
+                "body_name": notch,
+            }),
+        )?;
+        run(
+            "solid.combine",
+            json!({
+                "target": body,
+                "tools": [notch],
+                "operation": "cut",
+                "keep_tools": false,
+            }),
+        )?;
+    }
+
+    into_component(&body)?;
+    Ok(json!({
+        "type": if strong { "locker_strong" } else { "locker" },
+        "length": length,
+        "strong": strong,
+        "body": body,
+        "component": body,
+    })
+    .to_string())
+}
+
 // --- Bricks and commands ------------------------------------------------------------------
 
 /// Whether this run is a live preview of a dialog.
@@ -836,26 +977,37 @@ fn suffix(index: u32) -> String {
 
 /// A whole number of bricks from 1 to 30, or the default when the field is left out.
 fn count(params: &Value, field: &str, default: u32) -> Result<u32, PluginError> {
+    count_range(params, field, default, 1, MAX_PER_SIDE)
+}
+
+/// A whole number from `min` to `max`, or the default when the field is left out.
+fn count_range(
+    params: &Value,
+    field: &str,
+    default: u32,
+    min: u32,
+    max: u32,
+) -> Result<u32, PluginError> {
     match params.get(field) {
         None | Some(Value::Null) => Ok(default),
         Some(value) => {
             let number = value
                 .as_f64()
-                .ok_or_else(|| invalid(field, count_message()))?;
+                .ok_or_else(|| invalid(field, count_message(min, max)))?;
             if !number.is_finite()
                 || number.fract() != 0.0
-                || number < 1.0
-                || number > MAX_PER_SIDE as f64
+                || number < min as f64
+                || number > max as f64
             {
-                return Err(invalid(field, count_message()));
+                return Err(invalid(field, count_message(min, max)));
             }
             Ok(number as u32)
         }
     }
 }
 
-fn count_message() -> &'static str {
-    "must be a whole number from 1 to 30"
+fn count_message(min: u32, max: u32) -> String {
+    format!("must be a whole number from {min} to {max}")
 }
 
 fn invalid(field: &str, reason: impl ToString) -> PluginError {

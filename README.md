@@ -1,8 +1,9 @@
 # HackBricks — plugin SolidCraft
 
-Plugin **commande** pour SolidCraft. Il ajoute un bouton **HackBricks** dans l'onglet Model et le
-menu HackBricks. En haut du formulaire, le champ **Famille** choisit la forme de la pièce ; les
-dimensions qui lui servent apparaissent en dessous.
+Plugin **commande** pour SolidCraft. Il ajoute un bouton **HackBricks** et un bouton **Clips**
+dans l'onglet Model. En haut du formulaire HackBricks, le champ **Famille** choisit la forme de la
+pièce ; les dimensions qui lui servent apparaissent en dessous. Le bouton **Clips** regroupe les
+pièces d'attache et commence par le **locker**.
 
 ## Familles
 
@@ -68,6 +69,22 @@ Si le design contient déjà un corps de ce nom, le plugin prend le nom libre su
 (`HackBrick C 2x2x1b`, `HackBrick C 2x2x1c`, …) au lieu d'écraser l'existant.
 
 Chaque dimension va de **1 à 30** briques.
+
+
+## Le bouton Clips — les lockers
+
+Le deuxième bouton, **Clips**, regroupe les pièces qui attachent les HackBricks les unes aux
+autres. Il commence par le **locker**, la cheville verticale qui se glisse dans la fente d'un
+clip (les clips eux-mêmes viendront s'ajouter au champ **Type**).
+
+Le locker est un cylindre de Ø 5,3 mm dont la section est un trapèze qui s'élargit vers le haut :
+1,8 mm en bas, 3,1 mm en haut ; les faces avant et arrière restent arrondies. Le champ
+**Longueur** (`length`, 2 à 8, défaut 3) fixe sa hauteur : `4 × longueur − 1,8` mm, soit 10,2 mm
+pour 3. La variante **Locker renforcé** perce en plus une encoche de 1,5 × 1,5 × 0,6 mm au centre
+du dessus ; son type est `locker_strong`.
+
+Chaque locker est centré sur l'origine et placé dans son propre composant (`HackBrick Locker 3`,
+`HackBrick Locker 3 strong`), comme les briques.
 
 
 ## Dépôt et mises à jour
@@ -154,6 +171,9 @@ temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 - `l-2x2x1`, `l-2x2x2`, `l-3x2x3`, `l-1x1x1` : L, avec la paroi tournée à 90° ;
 - `t-2`, `t-3`, `t-5` : T (Twist), rubans de 2, 3 et 5 briques alternées ;
 - `tc-2-2`, `tc-3-4`, `tc-5-3` : TC (Twist Corner), deux bras partageant la brique de coin ;
+- `clip-locker-2`, `clip-locker-3`, `clip-locker-default`, `clip-locker-strong-2` : le locker et
+  sa variante renforcée ;
+- `clip-invalid-length`, `clip-invalid-type` : une longueur hors 2–8 ou un type inconnu est refusé ;
 - `invalid-family` : une famille inconnue est refusée.
 
 Pour voir le détail d'un échec :
@@ -197,6 +217,10 @@ Le plugin appelle, dans l'ordre :
 6. `solid.combine` joint le pied, la paroi et les blocs de coin (ou les rectangles et couches de
    C et LF, les briques à plat et debout de T, ou les deux bras de TC qui partagent le coin) ;
 7. `component.from_bodies` pour placer la pièce dans son propre composant.
+
+Le bouton **Clips** suit sa propre voie : `solid.cylinder` pour le fût Ø 5,3 mm, deux boîtes de
+coupe tournées avec `solid.move` (axe Y) pour les faces trapézoïdales, `solid.combine` en `cut`
+pour les appliquer, puis l'encoche du locker renforcé ; le tout finit dans un composant.
 
 En **aperçu** (case Aperçu), les trous et les chanfreins sont laissés de côté : la silhouette est la
 même et le redessin est bien plus rapide. L'exécution réelle les ajoute.

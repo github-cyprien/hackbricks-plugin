@@ -1,0 +1,25 @@
+{
+  "entry": "clip",
+  "description": "Locker 2: a 6.2 mm high peg, 1.8 mm wide at the bottom and 3.1 mm at the top.",
+  "params": {
+    "type": "locker",
+    "length": 2
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "locker",
+        "length": 2,
+        "strong": false,
+        "body": "HackBrick Locker 2",
+        "component": "HackBrick Locker 2"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 77.3115848061
+      }
+    }
+  }
+}

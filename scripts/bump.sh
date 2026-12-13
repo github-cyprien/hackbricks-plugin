@@ -17,8 +17,8 @@ tmp=$(mktemp)
 jq --arg v "$new" '
   .version = $v
   | .runtime.entries |= map(
-      if .input_schema.title? then
-        .input_schema.title |= sub("^HackBricks [0-9]+\\.[0-9]+\\.[0-9]+$"; "HackBricks " + $v)
+      if ((.input_schema.title? // "") | test("^HackBricks.* [0-9]+\\.[0-9]+\\.[0-9]+$")) then
+        .input_schema.title |= sub("[0-9]+\\.[0-9]+\\.[0-9]+$"; $v)
       else . end
     )
 ' plugin.json > "$tmp"
