@@ -112,6 +112,8 @@ const COLLAR_TOP: f64 = 2.6; // Ø 5.2 at the rod
 const EASY_HEAD_HEIGHT: f64 = 5.5; // knob 4 + collar 2, overlapping 0.5
 const SCREW_END: f64 = 4.0; // rod = 4 × length + 3
 const SCREW_EXTRA: f64 = 3.0;
+const SCREW_TIP: f64 = 0.5; // plain lead-in at each end of the rod
+const SCREW_TIP_RADIUS: f64 = 1.875; // Custom Tr5.3x1.25's minor radius (the thread root)
 
 const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
@@ -1135,18 +1137,51 @@ fn make_screw_part(length: u32, kind: &str, place: bool) -> Result<String, Plugi
     };
     let body = unique_body_name(family, &length.to_string())?;
 
-    // The rod, threaded while it is still a plain cylinder.
+    // The rod: a plain lead-in at each end (the thread's root radius) and the thread between, so
+    // a nut slides onto the small tip before it meets the crests. The thread runs out at both
+    // ends of the middle cylinder, and the two plain ends are joined on afterwards.
+    let threaded_len = rod_len - 2.0 * SCREW_TIP;
     run(
         "solid.cylinder",
         json!({
             "radius": SCREW_RADIUS,
-            "height": rod_len,
-            "base": [0.0, 0.0, head_height],
+            "height": threaded_len,
+            "base": [0.0, 0.0, head_height + SCREW_TIP],
             "axis": "Z",
             "body_name": body,
         }),
     )?;
-    thread([SCREW_RADIUS, 0.0, head_height + rod_len / 2.0], 0.0)?;
+    thread(
+        [
+            SCREW_RADIUS,
+            0.0,
+            head_height + SCREW_TIP + threaded_len / 2.0,
+        ],
+        0.0,
+    )?;
+    let base_core = format!("{body}__base");
+    run(
+        "solid.cylinder",
+        json!({
+            "radius": SCREW_TIP_RADIUS,
+            "height": SCREW_TIP,
+            "base": [0.0, 0.0, head_height],
+            "axis": "Z",
+            "body_name": base_core,
+        }),
+    )?;
+    let tip_core = format!("{body}__tip");
+    run(
+        "solid.cylinder",
+        json!({
+            "radius": SCREW_TIP_RADIUS,
+            "height": SCREW_TIP,
+            "base": [0.0, 0.0, head_height + rod_len - SCREW_TIP],
+            "axis": "Z",
+            "body_name": tip_core,
+        }),
+    )?;
+    join(&body, &[base_core.as_str(), tip_core.as_str()])?;
 
     // The head, built below the rod and joined to it.
     let head = format!("{body}__head");

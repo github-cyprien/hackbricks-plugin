@@ -125,6 +125,10 @@ trapézoïdal modélisé** (Custom Tr5.3x1.25, pas 1,25 mm), donc ils se vissent
 - **Vis à tête facile** (`screw_easy`) : même tige, tête à **4 lobes** (moyeu Ø8,2, lobes de
   pointe Ø~11) et col conique de raccord.
 
+Les deux vis ont un petit bout lisse de **0,5 mm** à chaque extrémité, au **diamètre du fond de
+filet** (Ø3,75) : le bout du haut guide l'écrou, celui du bas raccorde la tête. Le filet s'arrête
+donc à 0,5 mm des deux bouts.
+
 ### Les écrous
 
 - **Écrou hexagonal** (`nut_hex`) : 6 pans sur plats 8 mm, hauteur 4 mm, trou taraudé.
