@@ -164,7 +164,7 @@
             "place_beside": {
               "type": "boolean",
               "title": "Placer à côté",
-              "description": "Décale la pièce de 8 mm par pas vers +X si elle chevauche une autre pièce existante.",
+              "description": "Décale la pièce de 8 mm par pas vers +Y si elle chevauche une autre pièce existante.",
               "default": true
             }
           }

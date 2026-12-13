@@ -240,7 +240,15 @@ fn finish(
     body: &str,
     place: bool,
 ) -> Result<String, PluginError> {
-    let offset = into_component(body, place, true)?;
+    let offset = into_component(
+        body,
+        Settle {
+            place,
+            align_x: true,
+            ground_z: true,
+            axis: StepAxis::Y,
+        },
+    )?;
     Ok(json!({
         "family": family,
         "size": size,
@@ -887,7 +895,15 @@ fn make_locker(length: u32, strong: bool, place: bool) -> Result<String, PluginE
         )?;
     }
 
-    let offset = into_component(&body, place, false)?;
+    let offset = into_component(
+        &body,
+        Settle {
+            place,
+            align_x: false,
+            ground_z: false,
+            axis: StepAxis::X,
+        },
+    )?;
     Ok(json!({
         "type": "locker",
         "length": length,
@@ -1066,7 +1082,15 @@ fn make_clip_piece(
         )?;
     }
 
-    let offset = into_component(&body, place, false)?;
+    let offset = into_component(
+        &body,
+        Settle {
+            place,
+            align_x: false,
+            ground_z: false,
+            axis: StepAxis::X,
+        },
+    )?;
     Ok(json!({
         "type": kind,
         "length": length,
@@ -1244,7 +1268,15 @@ fn make_screw_part(length: u32, kind: &str, place: bool) -> Result<String, Plugi
         }),
     )?;
 
-    let offset = into_component(&body, place, false)?;
+    let offset = into_component(
+        &body,
+        Settle {
+            place,
+            align_x: false,
+            ground_z: false,
+            axis: StepAxis::X,
+        },
+    )?;
     Ok(json!({
         "type": kind,
         "length": length,
@@ -1324,7 +1356,15 @@ fn make_nut(kind: &str, place: bool) -> Result<String, PluginError> {
     )?;
     thread([NUT_HOLE_RADIUS, 0.0, 0.0], THREAD_CLEARANCE)?;
 
-    let offset = into_component(&body, place, false)?;
+    let offset = into_component(
+        &body,
+        Settle {
+            place,
+            align_x: false,
+            ground_z: false,
+            axis: StepAxis::X,
+        },
+    )?;
     Ok(json!({
         "type": kind,
         "body": body,
@@ -1482,13 +1522,27 @@ fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginErro
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum StepAxis {
+    X,
+    Y,
+}
+
+#[derive(Clone, Copy)]
+struct Settle {
+    place: bool,
+    align_x: bool,
+    ground_z: bool,
+    axis: StepAxis,
+}
+
 /// Puts the finished body in its own component, so parts can be jointed to one another. With
-/// `place` set the body is first moved clear of the other bodies; with `ground` set it is lifted
-/// so its lowest point rests on Z=0 (bricks are printed on the bed). The horizontal offset it
-/// moved by is returned (`[0, 0]` when it stayed).
-fn into_component(body: &str, place: bool, ground: bool) -> Result<[f64; 2], PluginError> {
-    let offset = if place || ground {
-        settle(body, place, ground)?
+/// `place` set the body is first moved clear of the other bodies along `axis`; with `align_x` set
+/// its left edge (`min_x`) is aligned to X=0; with `ground_z` set it is lifted so its lowest point
+/// rests on Z=0. The horizontal offset it moved by is returned (`[0, 0]` when it stayed).
+fn into_component(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
+    let offset = if opts.place || opts.align_x || opts.ground_z {
+        settle(body, opts)?
     } else {
         [0.0, 0.0]
     };
@@ -1506,10 +1560,11 @@ fn into_component(body: &str, place: bool, ground: bool) -> Result<[f64; 2], Plu
     Ok(offset)
 }
 
-/// Lifts the new body so its lowest point is at Z=0 when `ground` is set, then (when `place` is
-/// set) moves it in 8 mm steps along +X until its bounding box overlaps no other body. Boxes that
-/// only touch are clear. Refuses when 512 mm is still not enough. Returns the horizontal offset.
-fn settle(body: &str, place: bool, ground: bool) -> Result<[f64; 2], PluginError> {
+/// Aligns the new body on X=0 (`align_x`) and/or Z=0 (`ground_z`), then (when `place` is set)
+/// moves it in 8 mm steps along `axis` (+X or +Y) until its bounding box overlaps no other body.
+/// Boxes that only touch are clear. Refuses when 512 mm is still not enough. Returns the
+/// horizontal offset.
+fn settle(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
     let document = reply(
         "document.inspect",
         json!({"bodies": true, "measure": true, "timeline": false}),
@@ -1537,57 +1592,76 @@ fn settle(body: &str, place: bool, ground: bool) -> Result<[f64; 2], PluginError
         return Ok([0.0, 0.0]);
     };
 
-    // Lift the body so its lowest point rests on Z=0.
-    let dz = if ground { -mine[4] } else { 0.0 };
+    // Align min_x to X=0 and/or min_z to Z=0.
+    let base_dx = if opts.align_x { -mine[0] } else { 0.0 };
+    let dz = if opts.ground_z { -mine[4] } else { 0.0 };
     let base = [
-        mine[0],
-        mine[1],
+        mine[0] + base_dx,
+        mine[1] + base_dx,
         mine[2],
         mine[3],
         mine[4] + dz,
         mine[5] + dz,
     ];
 
-    // Find the first free spot along +X, using the body where it will stand.
-    let mut dx = 0.0;
-    if place && !others.is_empty() {
+    // Find the first free spot along +X or +Y, using the body where it will stand.
+    let mut dx = base_dx;
+    let mut dy = 0.0;
+    if opts.place && !others.is_empty() {
         const STEP: f64 = 8.0;
         const MAX_STEPS: u32 = 64;
         let mut found = false;
         for step in 0..=MAX_STEPS {
             let candidate = STEP * step as f64;
-            let shifted = [
-                base[0] + candidate,
-                base[1] + candidate,
-                base[2],
-                base[3],
-                base[4],
-                base[5],
-            ];
+            let shifted = match opts.axis {
+                StepAxis::X => [
+                    base[0] + candidate,
+                    base[1] + candidate,
+                    base[2],
+                    base[3],
+                    base[4],
+                    base[5],
+                ],
+                StepAxis::Y => [
+                    base[0],
+                    base[1],
+                    base[2] + candidate,
+                    base[3] + candidate,
+                    base[4],
+                    base[5],
+                ],
+            };
             if !others.iter().any(|other| boxes_overlap(&shifted, other)) {
-                dx = candidate;
+                match opts.axis {
+                    StepAxis::X => dx += candidate,
+                    StepAxis::Y => dy += candidate,
+                }
                 found = true;
                 break;
             }
         }
         if !found {
+            let axis_label = match opts.axis {
+                StepAxis::X => "+X",
+                StepAxis::Y => "+Y",
+            };
             return Err(invalid(
                 "place_beside",
                 format!(
-                    "no free spot within {} mm along +X; uncheck Placer à côté",
+                    "no free spot within {} mm along {axis_label}; uncheck Placer à côté",
                     STEP * MAX_STEPS as f64
                 ),
             ));
         }
     }
 
-    if dx != 0.0 || dz != 0.0 {
+    if dx != 0.0 || dy != 0.0 || dz != 0.0 {
         run(
             "solid.move",
-            json!({"bodies": [body], "translate": [dx, 0.0, dz]}),
+            json!({"bodies": [body], "translate": [dx, dy, dz]}),
         )?;
     }
-    Ok([dx, 0.0])
+    Ok([dx, dy])
 }
 
 /// A body's bounding box as `[min_x, max_x, min_y, max_y, min_z, max_z]`.
