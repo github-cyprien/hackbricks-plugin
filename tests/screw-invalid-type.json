@@ -1,9 +1,12 @@
 {
   "entry": "screw",
   "description": "An unknown screw type is refused by the type field, and nothing is added.",
-  "params": { "type": "nope" },
+  "params": {
+    "type": "nope",
+    "length": 3
+  },
   "expect": {
     "error": "invalid_input",
-    "message": "must be one of \"screw_slot\", \"screw_easy\", \"nut_hex\", \"nut_easy\""
+    "message": "must be one of \"screw_easy\", \"nut_easy\", \"screw_slot\", \"nut_hex\""
   }
 }

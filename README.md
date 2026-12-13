@@ -74,8 +74,8 @@ Chaque dimension va de **1 à 30** briques.
 ## Le bouton Clips
 
 Le deuxième bouton, **Clips**, regroupe les pièces qui attachent les HackBricks les unes aux
-autres. Le champ **Type** choisit la pièce : le **clip** (variante `clip-x`) ou le **locker**, la
-cheville qui se glisse dans sa fente.
+autres. Le champ **Type** propose, dans l'ordre, **Clip A** (par défaut), **Clip** (`clip-x`),
+**Locker** (la cheville) et **Clip M4**.
 
 ### Le clip (clip-x)
 
@@ -115,7 +115,8 @@ Chaque locker est centré sur l'origine et placé dans son propre composant (`Ha
 
 Le troisième bouton, **Screws**, contient la visserie : vis et écrous partagent un **filetage
 trapézoïdal modélisé** (Custom Tr5.3x1.25, pas 1,25 mm), donc ils se vissent ensemble. Le champ
-**Type** choisit la pièce ; **Longueur** (2 à 8) ne concerne que les vis.
+**Type** propose, dans l'ordre, **Vis à tête facile** (par défaut), **Écrou à tête facile**,
+**Vis fraisée fendue** et **Écrou hexagonal** ; **Longueur** (2 à 8) ne concerne que les vis.
 
 ### Les vis
 

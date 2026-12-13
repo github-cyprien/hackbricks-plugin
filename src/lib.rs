@@ -759,7 +759,7 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
     let kind = params
         .get("type")
         .and_then(Value::as_str)
-        .unwrap_or("clip")
+        .unwrap_or("clip_a")
         .to_ascii_lowercase();
     match kind.as_str() {
         "clip" => make_clip_piece(
@@ -1111,7 +1111,7 @@ fn make_screw(params: &Value) -> Result<String, PluginError> {
     let kind = params
         .get("type")
         .and_then(Value::as_str)
-        .unwrap_or("screw_slot")
+        .unwrap_or("screw_easy")
         .to_ascii_lowercase();
     match kind.as_str() {
         "screw_slot" => {
