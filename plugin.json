@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "description": "Adds HackBricks parts and clips from two buttons: choose a family (C, LF, L, S, U, T, TC) for a brick part, or a clip type such as the locker. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -31,7 +31,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.6.6",
+          "title": "HackBricks 0.6.7",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -179,16 +179,21 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Clips 0.6.6",
+          "title": "HackBricks Clips 0.6.7",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
             "type": {
               "type": "string",
               "title": "Type",
-              "default": "locker",
+              "default": "clip",
               "description": "La pièce à créer. D'autres types de clips viendront s'ajouter.",
               "oneOf": [
+                {
+                  "const": "clip",
+                  "title": "Clip",
+                  "x-solidcraft-image": "assets/clips/clip.png"
+                },
                 {
                   "const": "locker",
                   "title": "Locker (cheville)",
@@ -199,7 +204,7 @@
             "length": {
               "type": "integer",
               "title": "Longueur",
-              "description": "Hauteur = 4 × longueur − 1,8 mm",
+              "description": "Locker : hauteur 4 × longueur − 1,8 mm · Clip : longueur 4 × longueur mm",
               "default": 3,
               "minimum": 2,
               "maximum": 8

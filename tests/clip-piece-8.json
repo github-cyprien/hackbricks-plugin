@@ -1,0 +1,24 @@
+{
+  "entry": "clip",
+  "description": "Clip 8: the longest clip, 32 mm long, to exercise the slot taper over the full length.",
+  "params": {
+    "type": "clip",
+    "length": 8
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "clip",
+        "length": 8,
+        "body": "HackBrick Clip 8",
+        "component": "HackBrick Clip 8"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 247.7533975816
+      }
+    }
+  }
+}

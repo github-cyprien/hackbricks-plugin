@@ -11,10 +11,11 @@
 //! blocks with the same chamfers. Cells are one brick pitch apart (8 mm in X and Y); a part is
 //! centred on the origin, its bricks joined into one body, placed in its own component.
 //!
-//! The `clip` entry makes the pieces that lock parts together, starting with the `locker`: a
-//! vertical peg, Ø 5.3 mm, tapering from 1.8 mm wide at the bottom to 3.1 mm at the top; its
-//! reinforced version widens to 2.0–3.2 mm and adds a notch in the top. `length` sets its height,
-//! 4 × length − 1.8 mm.
+//! The `clip` entry makes the pieces that lock parts together. The `clip` (clip-x) is a
+//! 4 × length mm bar of three coaxial frusta along X, 3.2 mm thick, with a 2.0 → 3.2 mm
+//! trapezoidal slot through it. The `locker` is a vertical peg, Ø 5.3 mm, tapering from 1.8 mm
+//! wide at the bottom to 3.1 mm at the top; its reinforced version widens to 2.0–3.2 mm and adds
+//! a notch in the top.
 
 wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
@@ -42,6 +43,20 @@ const LOCKER_CUT_WIDTH: f64 = 12.0;
 const LOCKER_CUT_Z_PAD: f64 = 2.0;
 const LOCKER_NOTCH: f64 = 1.5;
 const LOCKER_NOTCH_DEPTH: f64 = 0.6;
+
+// The clip (clip-x): three coaxial frusta along X, clipped to 3.2 mm thick in Z, with a
+// trapezoidal slot through Z: 2.0 mm wide at the closed (-X) end, 3.2 mm at the open (+X) end.
+const CLIP_END: f64 = 2.2;
+const CLIP_THICKNESS: f64 = 3.2;
+const CLIP_R1: f64 = 3.15;
+const CLIP_R2: f64 = 2.5;
+const CLIP_R3: f64 = 2.65;
+const CLIP_R4: f64 = 3.25;
+const CLIP_SLOT_BOTTOM: f64 = 2.0;
+const CLIP_SLOT_TOP: f64 = 3.2;
+const CLIP_SLOT_OFFSET: f64 = 1.6;
+const CLIP_SLOT_TAPER: f64 = 0.6;
+const CLIP_CUT_LENGTH: f64 = 100.0;
 
 const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
@@ -659,17 +674,19 @@ fn make_twist_corner(family: &str, length: u32, width: u32) -> Result<String, Pl
 
 // --- Clips ---------------------------------------------------------------------------------
 //
-// The `clip` entry holds the pieces that lock HackBricks to one another. It starts with the
-// locker, the vertical peg that goes into a clip's trapezoidal slot; the clip types come next.
+// The `clip` entry holds the pieces that lock HackBricks to one another: the clip (clip-x) and
+// the locker that goes into its trapezoidal slot. The narrow-slot clip-a and the M4 clip join
+// them later.
 
 /// The `clip` entry: picks the piece from its `type`.
 fn make_clip(params: &Value) -> Result<String, PluginError> {
     let kind = params
         .get("type")
         .and_then(Value::as_str)
-        .unwrap_or("locker")
+        .unwrap_or("clip")
         .to_ascii_lowercase();
     match kind.as_str() {
+        "clip" => make_clip_piece(count_range(params, "length", 3, 2, 8)?),
         "locker" => {
             let length = count_range(params, "length", 3, 2, 8)?;
             make_locker(length, flag(params, "strong", false))
@@ -780,6 +797,165 @@ fn make_locker(length: u32, strong: bool) -> Result<String, PluginError> {
         "component": body,
     })
     .to_string())
+}
+
+/// Builds a clip (the `clip-x` variant): three coaxial frusta along X give the outer shape —
+/// 6.3 mm at the left end, 5.0 between, 5.3 at the right, flaring to 6.5 mm — clipped to 3.2 mm
+/// thick in Z. A trapezoidal slot goes through the thickness: 2.0 mm wide at the closed (-X) end
+/// and 3.2 mm at the open (+X) end. `length` sets the overall length (4 × length mm). Centred on
+/// the origin, placed in its own component.
+fn make_clip_piece(length: u32) -> Result<String, PluginError> {
+    let h = 4.0 * length as f64;
+    let body = unique_body_name("Clip", &length.to_string())?;
+
+    // Three coaxial frusta along +X, joined into one body.
+    let mid = format!("{body}__mid");
+    let end = format!("{body}__end");
+    cone(&body, [-h / 2.0, 0.0, 0.0], CLIP_R1, CLIP_R2, CLIP_END)?;
+    cone(
+        &mid,
+        [-h / 2.0 + CLIP_END, 0.0, 0.0],
+        CLIP_R2,
+        CLIP_R3,
+        h - 2.0 * CLIP_END,
+    )?;
+    cone(
+        &end,
+        [h / 2.0 - CLIP_END, 0.0, 0.0],
+        CLIP_R3,
+        CLIP_R4,
+        CLIP_END,
+    )?;
+    join(&body, &[mid.as_str(), end.as_str()])?;
+
+    // The frusta already give the X and Y extents; clip Z to the clip's thickness.
+    let thickness = format!("{body}__thickness");
+    run(
+        "solid.box",
+        json!({
+            "length": h + 10.0,
+            "width": 10.0,
+            "height": CLIP_THICKNESS,
+            "center": [0.0, 0.0, 0.0],
+            "body_name": thickness,
+        }),
+    )?;
+    run(
+        "solid.combine",
+        json!({
+            "target": body,
+            "tools": [thickness],
+            "operation": "intersect",
+            "keep_tools": false,
+        }),
+    )?;
+
+    // The slot: a trapezoid prism through Z, closed at -h/2 + 1.6, its sides tapering out by
+    // 0.6 mm each to the open +X end. Box A bounds x and z; the two turned boxes cut away the
+    // side regions beyond |y| = p(x), leaving the tapered slot.
+    let x0 = -h / 2.0 + CLIP_SLOT_OFFSET;
+    let run_x = h - 1.5;
+    let beta = (CLIP_SLOT_TAPER / run_x).atan().to_degrees();
+    let slot = format!("{body}__slot");
+    run(
+        "solid.box",
+        json!({
+            "length": run_x,
+            "width": 4.0,
+            "height": 4.0,
+            "center": [x0 + run_x / 2.0, 0.0, 0.0],
+            "body_name": slot,
+        }),
+    )?;
+    let upper = format!("{body}__upper");
+    run(
+        "solid.box",
+        json!({
+            "length": CLIP_CUT_LENGTH,
+            "width": 20.0,
+            "height": 4.0,
+            "center": [x0, 11.0, 0.0],
+            "body_name": upper,
+        }),
+    )?;
+    run(
+        "solid.move",
+        json!({
+            "bodies": [upper],
+            "axis": Z,
+            "angle": format!("{beta} deg"),
+            "origin": [x0, 1.0, 0.0],
+        }),
+    )?;
+    let lower = format!("{body}__lower");
+    run(
+        "solid.box",
+        json!({
+            "length": CLIP_CUT_LENGTH,
+            "width": 20.0,
+            "height": 4.0,
+            "center": [x0, -11.0, 0.0],
+            "body_name": lower,
+        }),
+    )?;
+    run(
+        "solid.move",
+        json!({
+            "bodies": [lower],
+            "axis": Z,
+            "angle": format!("-{beta} deg"),
+            "origin": [x0, -1.0, 0.0],
+        }),
+    )?;
+    run(
+        "solid.combine",
+        json!({
+            "target": slot,
+            "tools": [upper, lower],
+            "operation": "cut",
+            "keep_tools": false,
+        }),
+    )?;
+    run(
+        "solid.combine",
+        json!({
+            "target": body,
+            "tools": [slot],
+            "operation": "cut",
+            "keep_tools": false,
+        }),
+    )?;
+
+    into_component(&body)?;
+    Ok(json!({
+        "type": "clip",
+        "length": length,
+        "body": body,
+        "component": body,
+    })
+    .to_string())
+}
+
+/// One frustum of the clip along +X: `base` is the centre of the base circle, `height` runs along
+/// +X from it.
+fn cone(
+    body: &str,
+    base: [f64; 3],
+    radius: f64,
+    top_radius: f64,
+    height: f64,
+) -> Result<(), PluginError> {
+    run(
+        "solid.cone",
+        json!({
+            "radius": radius,
+            "top_radius": top_radius,
+            "height": height,
+            "base": base,
+            "axis": "X",
+            "body_name": body,
+        }),
+    )
 }
 
 // --- Bricks and commands ------------------------------------------------------------------
