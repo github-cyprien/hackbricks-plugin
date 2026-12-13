@@ -77,6 +77,13 @@ const CLIP_A: ClipSpec = ClipSpec {
     slot_top: 1.2,
 };
 
+// The M4 cut of clip-m4: an Ø 3 → 3.6 mm hole along X, and a 5.8 mm countersink 3 mm deep at +X.
+const M4_HOLE_RADIUS: f64 = 1.5;
+const M4_HOLE_TOP: f64 = 1.8;
+const M4_FRAISE_RADIUS: f64 = 1.8;
+const M4_FRAISE_TOP: f64 = 2.9;
+const M4_FRAISE_DEPTH: f64 = 3.0;
+
 const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
 const Z: [f64; 3] = [0.0, 0.0, 1.0];
@@ -710,12 +717,21 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
             &CLIP_X,
             "Clip",
             "clip",
+            false,
         ),
         "clip_a" => make_clip_piece(
             count_range(params, "length", 3, 2, 8)?,
             &CLIP_A,
             "Clip A",
             "clip_a",
+            false,
+        ),
+        "clip_m4" => make_clip_piece(
+            count_range(params, "length", 3, 2, 8)?,
+            &CLIP_A,
+            "Clip M4",
+            "clip_m4",
+            true,
         ),
         "locker" => {
             let length = count_range(params, "length", 3, 2, 8)?;
@@ -832,12 +848,14 @@ fn make_locker(length: u32, strong: bool) -> Result<String, PluginError> {
 /// Builds a clip from one of the two specs: three coaxial frusta along X give the outer shape,
 /// clipped to `spec.thickness` in Z, and a trapezoidal slot goes through that thickness, narrow at
 /// the closed (-X) end and wider at the open (+X) end. `length` sets the overall length (4 ×
-/// length mm). Centred on the origin, placed in its own component.
+/// length mm). `m4` cuts the Ø 3 → 3.6 mm hole along X and its countersink at +X. Centred on the
+/// origin, placed in its own component.
 fn make_clip_piece(
     length: u32,
     spec: &ClipSpec,
     family: &str,
     kind: &str,
+    m4: bool,
 ) -> Result<String, PluginError> {
     let h = 4.0 * length as f64;
     let body = unique_body_name(family, &length.to_string())?;
@@ -962,6 +980,36 @@ fn make_clip_piece(
             "keep_tools": false,
         }),
     )?;
+
+    // The M4 hole runs the whole length (a little past both ends) and the countersink opens the
+    // +X face to 5.8 mm; cut both, so their union is removed.
+    if m4 {
+        let hole = format!("{body}__hole");
+        cone(
+            &hole,
+            [-(h + 1.0) / 2.0, 0.0, 0.0],
+            M4_HOLE_RADIUS,
+            M4_HOLE_TOP,
+            h + 1.0,
+        )?;
+        let fraise = format!("{body}__fraise");
+        cone(
+            &fraise,
+            [h / 2.0 - M4_FRAISE_DEPTH, 0.0, 0.0],
+            M4_FRAISE_RADIUS,
+            M4_FRAISE_TOP,
+            M4_FRAISE_DEPTH,
+        )?;
+        run(
+            "solid.combine",
+            json!({
+                "target": body,
+                "tools": [hole, fraise],
+                "operation": "cut",
+                "keep_tools": false,
+            }),
+        )?;
+    }
 
     into_component(&body)?;
     Ok(json!({

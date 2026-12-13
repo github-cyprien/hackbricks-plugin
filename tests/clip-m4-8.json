@@ -1,0 +1,24 @@
+{
+  "entry": "clip",
+  "description": "Clip M4 8: the longest clip-m4, 32 mm long, with the hole and countersink through it.",
+  "params": {
+    "type": "clip_m4",
+    "length": 8
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "clip_m4",
+        "length": 8,
+        "body": "HackBrick Clip M4 8",
+        "component": "HackBrick Clip M4 8"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 320.0997360920
+      }
+    }
+  }
+}

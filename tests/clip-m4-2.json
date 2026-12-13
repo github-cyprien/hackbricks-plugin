@@ -1,0 +1,24 @@
+{
+  "entry": "clip",
+  "description": "Clip M4 2: the Clip A body with an O3 to 3.6 mm hole and a 5.8 mm countersink at the +X face.",
+  "params": {
+    "type": "clip_m4",
+    "length": 2
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "clip_m4",
+        "length": 2,
+        "body": "HackBrick Clip M4 2",
+        "component": "HackBrick Clip M4 2"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 77.1163984406
+      }
+    }
+  }
+}
