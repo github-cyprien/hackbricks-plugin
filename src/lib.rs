@@ -1355,6 +1355,20 @@ fn make_nut(kind: &str, place: bool) -> Result<String, PluginError> {
         }),
     )?;
     thread([NUT_HOLE_RADIUS, 0.0, 0.0], THREAD_CLEARANCE)?;
+    // Lead-in chamfer on the bottom (-Z) entry of the nut hole.
+    const NUT_CHAMFER: f64 = 0.5;
+    run(
+        "solid.cone",
+        json!({
+            "radius": NUT_HOLE_RADIUS + NUT_CHAMFER,
+            "top_radius": NUT_HOLE_RADIUS,
+            "height": NUT_CHAMFER,
+            "base": [0.0, 0.0, -NUT_HEIGHT / 2.0],
+            "axis": "Z",
+            "operation": "cut",
+            "targets": [body],
+        }),
+    )?;
 
     let offset = into_component(
         &body,
