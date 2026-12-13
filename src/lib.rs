@@ -244,9 +244,9 @@ fn finish(
         body,
         Settle {
             place,
-            align_x: true,
+            align_y: true,
             ground_z: true,
-            axis: StepAxis::Y,
+            axis: StepAxis::X,
         },
     )?;
     Ok(json!({
@@ -899,7 +899,7 @@ fn make_locker(length: u32, strong: bool, place: bool) -> Result<String, PluginE
         &body,
         Settle {
             place,
-            align_x: false,
+            align_y: false,
             ground_z: false,
             axis: StepAxis::X,
         },
@@ -1086,7 +1086,7 @@ fn make_clip_piece(
         &body,
         Settle {
             place,
-            align_x: false,
+            align_y: false,
             ground_z: false,
             axis: StepAxis::X,
         },
@@ -1272,7 +1272,7 @@ fn make_screw_part(length: u32, kind: &str, place: bool) -> Result<String, Plugi
         &body,
         Settle {
             place,
-            align_x: false,
+            align_y: false,
             ground_z: false,
             axis: StepAxis::X,
         },
@@ -1360,7 +1360,7 @@ fn make_nut(kind: &str, place: bool) -> Result<String, PluginError> {
         &body,
         Settle {
             place,
-            align_x: false,
+            align_y: false,
             ground_z: false,
             axis: StepAxis::X,
         },
@@ -1531,17 +1531,17 @@ enum StepAxis {
 #[derive(Clone, Copy)]
 struct Settle {
     place: bool,
-    align_x: bool,
+    align_y: bool,
     ground_z: bool,
     axis: StepAxis,
 }
 
 /// Puts the finished body in its own component, so parts can be jointed to one another. With
-/// `place` set the body is first moved clear of the other bodies along `axis`; with `align_x` set
-/// its left edge (`min_x`) is aligned to X=0; with `ground_z` set it is lifted so its lowest point
+/// `place` set the body is first moved clear of the other bodies along `axis`; with `align_y` set
+/// its front edge (`min_y`) is aligned to Y=0; with `ground_z` set it is lifted so its lowest point
 /// rests on Z=0. The horizontal offset it moved by is returned (`[0, 0]` when it stayed).
 fn into_component(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
-    let offset = if opts.place || opts.align_x || opts.ground_z {
+    let offset = if opts.place || opts.align_y || opts.ground_z {
         settle(body, opts)?
     } else {
         [0.0, 0.0]
@@ -1592,21 +1592,21 @@ fn settle(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
         return Ok([0.0, 0.0]);
     };
 
-    // Align min_x to X=0 and/or min_z to Z=0.
-    let base_dx = if opts.align_x { -mine[0] } else { 0.0 };
+    // Align min_y to Y=0 and/or min_z to Z=0.
+    let base_dy = if opts.align_y { -mine[2] } else { 0.0 };
     let dz = if opts.ground_z { -mine[4] } else { 0.0 };
     let base = [
-        mine[0] + base_dx,
-        mine[1] + base_dx,
-        mine[2],
-        mine[3],
+        mine[0],
+        mine[1],
+        mine[2] + base_dy,
+        mine[3] + base_dy,
         mine[4] + dz,
         mine[5] + dz,
     ];
 
     // Find the first free spot along +X or +Y, using the body where it will stand.
-    let mut dx = base_dx;
-    let mut dy = 0.0;
+    let mut dx = 0.0;
+    let mut dy = base_dy;
     if opts.place && !others.is_empty() {
         const STEP: f64 = 8.0;
         const MAX_STEPS: u32 = 64;

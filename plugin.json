@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.6.20",
+  "version": "0.6.21",
   "description": "Adds HackBricks parts and clips from two buttons: choose a family (C, LF, L, S, U, T, TC) for a brick part, or a clip type such as the locker. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -32,7 +32,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.6.20",
+          "title": "HackBricks 0.6.21",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -164,7 +164,7 @@
             "place_beside": {
               "type": "boolean",
               "title": "Placer à côté",
-              "description": "Décale la pièce de 8 mm par pas vers +Y si elle chevauche une autre pièce existante.",
+              "description": "Décale la pièce de 8 mm par pas vers +X si elle chevauche une autre pièce existante.",
               "default": true
             }
           }
@@ -186,7 +186,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Clips 0.6.20",
+          "title": "HackBricks Clips 0.6.21",
           "x-solidcraft-icon": "assets/icons/clip.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -260,7 +260,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Screws 0.6.20",
+          "title": "HackBricks Screws 0.6.21",
           "x-solidcraft-icon": "assets/icons/screw.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
