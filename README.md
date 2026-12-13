@@ -80,8 +80,9 @@ clip (les clips eux-mêmes viendront s'ajouter au champ **Type**).
 Le locker est un cylindre de Ø 5,3 mm dont la section est un trapèze qui s'élargit vers le haut :
 1,8 mm en bas, 3,1 mm en haut ; les faces avant et arrière restent arrondies. Le champ
 **Longueur** (`length`, 2 à 8, défaut 3) fixe sa hauteur : `4 × longueur − 1,8` mm, soit 10,2 mm
-pour 3. La case **Renforcé** (`strong`) perce en plus une encoche de 1,5 × 1,5 × 0,6 mm au centre
-du dessus.
+pour 3. La case **Renforcé** (`strong`) rend le locker un peu plus large — 2,0 mm en bas et
+3,2 mm en haut, la taille de la fente du clip — et perce en plus une encoche de 1,5 × 1,5 ×
+0,6 mm au centre du dessus.
 
 Chaque locker est centré sur l'origine et placé dans son propre composant (`HackBrick Locker 3`,
 `HackBrick Locker 3 strong`), comme les briques.
@@ -220,7 +221,8 @@ Le plugin appelle, dans l'ordre :
 
 Le bouton **Clips** suit sa propre voie : `solid.cylinder` pour le fût Ø 5,3 mm, deux boîtes de
 coupe tournées avec `solid.move` (axe Y) pour les faces trapézoïdales, `solid.combine` en `cut`
-pour les appliquer, puis l'encoche du locker renforcé ; le tout finit dans un composant.
+pour les appliquer, puis l'élargissement et l'encoche du locker renforcé ; le tout finit dans un
+composant.
 
 En **aperçu** (case Aperçu), les trous et les chanfreins sont laissés de côté : la silhouette est la
 même et le redessin est bien plus rapide. L'exécution réelle les ajoute.

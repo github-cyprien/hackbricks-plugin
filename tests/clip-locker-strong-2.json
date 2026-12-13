@@ -1,6 +1,6 @@
 {
   "entry": "clip",
-  "description": "Locker 2 with the Reinforced box ticked: a 1.5 x 1.5 x 0.6 mm notch in the top centre.",
+  "description": "Locker 2 with Reinforced ticked: the taper widens to 2.0 mm at the bottom and 3.2 mm at the top, with a 1.5 x 1.5 x 0.6 mm notch in the top centre.",
   "params": {
     "type": "locker",
     "length": 2,
@@ -19,7 +19,7 @@
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 75.9615848061
+        "volume_mm3": 80.3133270332
       }
     }
   }

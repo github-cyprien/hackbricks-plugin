@@ -12,8 +12,9 @@
 //! centred on the origin, its bricks joined into one body, placed in its own component.
 //!
 //! The `clip` entry makes the pieces that lock parts together, starting with the `locker`: a
-//! vertical peg, Ø 5.3 mm, tapering from 1.8 mm wide at the bottom to 3.1 mm at the top, with an
-//! optional notch in the top; `length` sets its height, 4 × length − 1.8 mm.
+//! vertical peg, Ø 5.3 mm, tapering from 1.8 mm wide at the bottom to 3.1 mm at the top; its
+//! reinforced version widens to 2.0–3.2 mm and adds a notch in the top. `length` sets its height,
+//! 4 × length − 1.8 mm.
 
 wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
@@ -28,11 +29,14 @@ const CHAMFER_DISTANCE: f64 = 0.2;
 const MAX_PER_SIDE: u32 = 30;
 
 // The locker: a vertical peg, Ø 5.3 mm, tapering from 1.8 mm wide at the bottom to 3.1 mm at the
-// top; `length` units of 4 mm less the 1.8 mm base give its height. The strong version has a
-// 1.5 x 1.5 x 0.6 mm notch cut into the top centre.
+// top; `length` units of 4 mm less the 1.8 mm base give its height. The strong version is wider
+// (2.0 mm at the bottom, 3.2 mm at the top, the clip's slot size) and has a 1.5 x 1.5 x 0.6 mm
+// notch cut into the top centre.
 const LOCKER_RADIUS: f64 = 2.65;
 const LOCKER_HALF_BOTTOM: f64 = 0.9;
 const LOCKER_HALF_TOP: f64 = 1.55;
+const LOCKER_STRONG_HALF_BOTTOM: f64 = 1.0;
+const LOCKER_STRONG_HALF_TOP: f64 = 1.6;
 const LOCKER_CUT_LENGTH: f64 = 20.0;
 const LOCKER_CUT_WIDTH: f64 = 12.0;
 const LOCKER_CUT_Z_PAD: f64 = 2.0;
@@ -676,10 +680,16 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
 
 /// Builds a locker: a vertical cylinder Ø 5.3 mm whose cross-section is a trapezoid that widens
 /// upwards (1.8 mm at the bottom, 3.1 mm at the top), so the front and back stay round while the
-/// two sides taper. `length` sets the height (4 × length − 1.8 mm). `strong` cuts a 1.5 × 1.5 ×
-/// 0.6 mm notch in the top centre. Centred on the origin, placed in its own component.
+/// two sides taper. `length` sets the height (4 × length − 1.8 mm). `strong` widens the taper to
+/// the clip's slot (2.0 mm at the bottom, 3.2 mm at the top) and cuts a 1.5 × 1.5 × 0.6 mm notch
+/// in the top centre. Centred on the origin, placed in its own component.
 fn make_locker(length: u32, strong: bool) -> Result<String, PluginError> {
     let height = 4.0 * length as f64 - 1.8;
+    let (half_bottom, half_top) = if strong {
+        (LOCKER_STRONG_HALF_BOTTOM, LOCKER_STRONG_HALF_TOP)
+    } else {
+        (LOCKER_HALF_BOTTOM, LOCKER_HALF_TOP)
+    };
     let dims = if strong {
         format!("{length} strong")
     } else {
@@ -699,16 +709,14 @@ fn make_locker(length: u32, strong: bool) -> Result<String, PluginError> {
     )?;
 
     // Cut the two flat sides with a big box whose inner face goes through the trapezoid's bottom
-    // corner, turned about Y so it also goes through the top corner (0.65 mm further out). The
-    // turn is about the bottom corner, at -height/2. solid.move reads a bare number as degrees,
-    // so the angle is given with its unit.
-    let angle = (LOCKER_HALF_TOP - LOCKER_HALF_BOTTOM)
-        .atan2(height)
-        .to_degrees();
+    // corner, turned about Y so it also goes through the top corner (half_top - half_bottom
+    // further out). The turn is about the bottom corner, at -height/2. solid.move reads a bare
+    // number as degrees, so the angle is given with its unit.
+    let angle = (half_top - half_bottom).atan2(height).to_degrees();
     let mut tools: Vec<String> = Vec::new();
     for (side, suffix) in [(1.0_f64, "__cut_plus"), (-1.0_f64, "__cut_minus")] {
         let tool = format!("{body}{suffix}");
-        let inner = side * LOCKER_HALF_BOTTOM;
+        let inner = side * half_bottom;
         run(
             "solid.box",
             json!({
