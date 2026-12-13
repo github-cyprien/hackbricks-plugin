@@ -49,18 +49,18 @@ brique de large, où chaque brique est tournée de 90° par rapport à la préc�
 slots pairs sont à plat, leur trou vers le haut (Z) ; celles des slots impairs sont la même brique
 debout, tournée de 90° autour de Y, leur trou vers X et posées sur la moitié +X (centrées à x = 2),
 comme une brique à fleur d'un bord. Le ruban « twiste » ainsi de 90° à chaque brique. La pièce est
-centrée sur l'origine et mesure `longueur × 8` en Y, 8 en X, et 8 en Z (fonds à -4, dessus à
-+4). Avec une longueur paire, la dernière brique est debout ; une longueur de 1 donne une seule
-brique à plat.
+posée sur Z=0 (centrée en X et Y) et mesure `longueur × 8` en Y, 8 en X, et 8 en Z (fonds à 0,
+dessus à 8). Avec une longueur paire, la dernière brique est debout ; une longueur de 1 donne une
+seule brique à plat.
 
 Le **TC** (Twist Corner) reprend le ruban du T et le fait **tourner de 90° dans le plan** : deux
 bras, l'un de `longueur` briques le long de Y et l'autre de `largeur` briques le long de X,
 partagent la même brique de coin. Les briques debout penchent vers l'intérieur du coin (vers +X sur
 le bras Y, vers +Y sur le bras X), d'où le « corner ». La brique de coin est à plat (trou en Z) ;
 le debout du bras Y a son trou en X, celui du bras X son trou en Y. Le coin étant partagé, la pièce
-compte `longueur + largeur − 1` briques. Elle est centrée sur l'origine et mesure `largeur × 8` en
-X, `longueur × 8` en Y et 8 en Z (fonds à -4, dessus à +4) : par exemple TC 5 x 3 fait 7 briques
-dans une boîte de 24 × 40 × 8 mm.
+compte `longueur + largeur − 1` briques. Elle est posée sur Z=0 (centrée en X et Y) et mesure
+`largeur × 8` en X, `longueur × 8` en Y et 8 en Z (fonds à 0, dessus à 8) : par exemple TC 5 x 3
+fait 7 briques dans une boîte de 24 × 40 × 8 mm.
 
 Chaque exécution place la pièce dans **son propre composant**, nommé d'après le corps (par exemple
 `HackBrick C 2x2x1`), pour pouvoir la lier à une autre pièce avec une liaison.
@@ -149,6 +149,10 @@ Les trois boutons ont une case **Placer à côté** (cochée par défaut). Coch�
 aux autres corps du dessin : si sa boîte englobante chevauche la leur, elle est décalée par pas de
 **8 mm vers +X** jusqu'à une place libre (des boîtes qui se touchent conviennent). La réponse donne
 le décalage `offset`. Au-delà de 512 mm sans place, l'ajout est refusé.
+
+En plus, les **briques** du bouton Bricks sont **posées sur Z=0** (centrées en X et Y) : un export
+de plusieurs briques vers le slicer les met toutes sur le plateau. Les clips et la visserie restent
+centrés sur l'origine.
 
 Décoche la case pour poser la pièce exactement à l'origine, par exemple pour l'engager dans un
 trou. Le contrôle se fait sur les **boîtes englobantes** : jamais de chevauchement, parfois un
@@ -250,6 +254,7 @@ temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 - `screw-easy-2`, `screw-easy-3` : vis à tête facile ;
 - `nut-hex`, `nut-easy` : écrous taraudés ;
 - `screw-invalid-type` : un type de visserie inconnu est refusé ;
+- `ground-brick` : une brique repose sur Z=0 (centrée en X/Y) pour un export slicer à plat ;
 - `place-beside`, `place-beside-off`, `place-clip` : placement automatique sur un dessin déjà
   occupé (décalage de 8 mm, étape multiple, ou posé à l'origine si décoché) ;
 - `invalid-family` : une famille inconnue est refusée.

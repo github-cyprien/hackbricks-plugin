@@ -1,0 +1,37 @@
+{
+  "entry": "part",
+  "description": "A brick rests on Z=0 (centred in X and Y) so exported parts sit on the build plate.",
+  "params": {
+    "family": "C",
+    "length": 1,
+    "width": 1,
+    "height": 1
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "body": "HackBrick C 1x1x1"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "HackBrick C 1x1x1",
+          "bbox": {
+            "min": [
+              -4,
+              -4,
+              0
+            ],
+            "max": [
+              4,
+              4,
+              4
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

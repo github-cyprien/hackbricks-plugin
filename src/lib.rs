@@ -8,8 +8,8 @@
 //! Holes point up (Z), except the walls of L, S and U, whose bricks are turned 90° so their holes
 //! point along Y, the stood-up bricks of T (turned about Y, holes along X) and the stood-up bricks
 //! of the TC X arm (turned about X, holes along Y). L, S and U also have 8 x 4 x 4 mm junction
-//! blocks with the same chamfers. Cells are one brick pitch apart (8 mm in X and Y); a part is
-//! centred on the origin, its bricks joined into one body, placed in its own component.
+//! blocks with the same chamfers. Cells are one brick pitch apart (8 mm in X and Y); a part rests
+//! on Z=0 (centred in X and Y), its bricks joined into one body, placed in its own component.
 //!
 //! The `clip` entry makes the pieces that lock parts together. The `clip` (clip-x) is a
 //! 4 × length mm bar of three coaxial frusta along X, 3.2 mm thick, with a 2.0 → 3.2 mm
@@ -240,7 +240,7 @@ fn finish(
     body: &str,
     place: bool,
 ) -> Result<String, PluginError> {
-    let offset = into_component(body, place)?;
+    let offset = into_component(body, place, true)?;
     Ok(json!({
         "family": family,
         "size": size,
@@ -887,7 +887,7 @@ fn make_locker(length: u32, strong: bool, place: bool) -> Result<String, PluginE
         )?;
     }
 
-    let offset = into_component(&body, place)?;
+    let offset = into_component(&body, place, false)?;
     Ok(json!({
         "type": "locker",
         "length": length,
@@ -1066,7 +1066,7 @@ fn make_clip_piece(
         )?;
     }
 
-    let offset = into_component(&body, place)?;
+    let offset = into_component(&body, place, false)?;
     Ok(json!({
         "type": kind,
         "length": length,
@@ -1244,7 +1244,7 @@ fn make_screw_part(length: u32, kind: &str, place: bool) -> Result<String, Plugi
         }),
     )?;
 
-    let offset = into_component(&body, place)?;
+    let offset = into_component(&body, place, false)?;
     Ok(json!({
         "type": kind,
         "length": length,
@@ -1324,7 +1324,7 @@ fn make_nut(kind: &str, place: bool) -> Result<String, PluginError> {
     )?;
     thread([NUT_HOLE_RADIUS, 0.0, 0.0], THREAD_CLEARANCE)?;
 
-    let offset = into_component(&body, place)?;
+    let offset = into_component(&body, place, false)?;
     Ok(json!({
         "type": kind,
         "body": body,
@@ -1483,11 +1483,12 @@ fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginErro
 }
 
 /// Puts the finished body in its own component, so parts can be jointed to one another. With
-/// `place` set the body is first moved clear of the other bodies; the offset it moved by is
-/// returned (`[0, 0]` when it stayed).
-fn into_component(body: &str, place: bool) -> Result<[f64; 2], PluginError> {
-    let offset = if place {
-        place_beside(body)?
+/// `place` set the body is first moved clear of the other bodies; with `ground` set it is lifted
+/// so its lowest point rests on Z=0 (bricks are printed on the bed). The horizontal offset it
+/// moved by is returned (`[0, 0]` when it stayed).
+fn into_component(body: &str, place: bool, ground: bool) -> Result<[f64; 2], PluginError> {
+    let offset = if place || ground {
+        settle(body, place, ground)?
     } else {
         [0.0, 0.0]
     };
@@ -1505,9 +1506,10 @@ fn into_component(body: &str, place: bool) -> Result<[f64; 2], PluginError> {
     Ok(offset)
 }
 
-/// Moves the new body in 8 mm steps along +X until its bounding box overlaps no other body, and
-/// returns the offset. Boxes that only touch are clear. Refuses when 512 mm is still not enough.
-fn place_beside(body: &str) -> Result<[f64; 2], PluginError> {
+/// Lifts the new body so its lowest point is at Z=0 when `ground` is set, then (when `place` is
+/// set) moves it in 8 mm steps along +X until its bounding box overlaps no other body. Boxes that
+/// only touch are clear. Refuses when 512 mm is still not enough. Returns the horizontal offset.
+fn settle(body: &str, place: bool, ground: bool) -> Result<[f64; 2], PluginError> {
     let document = reply(
         "document.inspect",
         json!({"bodies": true, "measure": true, "timeline": false}),
@@ -1531,39 +1533,61 @@ fn place_beside(body: &str) -> Result<[f64; 2], PluginError> {
             others.push(bounds);
         }
     }
-    let (Some(mine), false) = (mine, others.is_empty()) else {
+    let Some(mine) = mine else {
         return Ok([0.0, 0.0]);
     };
 
-    const STEP: f64 = 8.0;
-    const MAX_STEPS: u32 = 64;
-    for step in 0..=MAX_STEPS {
-        let dx = STEP * step as f64;
-        let shifted = [
-            mine[0] + dx,
-            mine[1] + dx,
-            mine[2],
-            mine[3],
-            mine[4],
-            mine[5],
-        ];
-        if !others.iter().any(|other| boxes_overlap(&shifted, other)) {
-            if dx != 0.0 {
-                run(
-                    "solid.move",
-                    json!({"bodies": [body], "translate": [dx, 0.0, 0.0]}),
-                )?;
+    // Lift the body so its lowest point rests on Z=0.
+    let dz = if ground { -mine[4] } else { 0.0 };
+    let base = [
+        mine[0],
+        mine[1],
+        mine[2],
+        mine[3],
+        mine[4] + dz,
+        mine[5] + dz,
+    ];
+
+    // Find the first free spot along +X, using the body where it will stand.
+    let mut dx = 0.0;
+    if place && !others.is_empty() {
+        const STEP: f64 = 8.0;
+        const MAX_STEPS: u32 = 64;
+        let mut found = false;
+        for step in 0..=MAX_STEPS {
+            let candidate = STEP * step as f64;
+            let shifted = [
+                base[0] + candidate,
+                base[1] + candidate,
+                base[2],
+                base[3],
+                base[4],
+                base[5],
+            ];
+            if !others.iter().any(|other| boxes_overlap(&shifted, other)) {
+                dx = candidate;
+                found = true;
+                break;
             }
-            return Ok([dx, 0.0]);
+        }
+        if !found {
+            return Err(invalid(
+                "place_beside",
+                format!(
+                    "no free spot within {} mm along +X; uncheck Placer à côté",
+                    STEP * MAX_STEPS as f64
+                ),
+            ));
         }
     }
-    Err(invalid(
-        "place_beside",
-        format!(
-            "no free spot within {} mm along +X; uncheck Placer à côté",
-            STEP * MAX_STEPS as f64
-        ),
-    ))
+
+    if dx != 0.0 || dz != 0.0 {
+        run(
+            "solid.move",
+            json!({"bodies": [body], "translate": [dx, 0.0, dz]}),
+        )?;
+    }
+    Ok([dx, 0.0])
 }
 
 /// A body's bounding box as `[min_x, max_x, min_y, max_y, min_z, max_z]`.
