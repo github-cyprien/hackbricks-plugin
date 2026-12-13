@@ -1,0 +1,22 @@
+{
+  "entry": "screw",
+  "description": "Easy nut: the four-lobe knob, 4 mm tall, threaded through.",
+  "params": {
+    "type": "nut_easy"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "nut_easy",
+        "body": "HackBrick Nut easy",
+        "component": "HackBrick Nut easy"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 184.1169821063
+      }
+    }
+  }
+}

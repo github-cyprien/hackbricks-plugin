@@ -16,6 +16,10 @@
 //! trapezoidal slot through it. The `locker` is a vertical peg, Ø 5.3 mm, tapering from 1.8 mm
 //! wide at the bottom to 3.1 mm at the top; its reinforced version widens to 2.0–3.2 mm and adds
 //! a notch in the top.
+//!
+//! The `screw` entry makes the fasteners: a countersunk slotted screw, an easy-head screw, a hex
+//! nut and an easy-head nut. Screws and nuts share one modelled trapezoidal thread (Custom
+//! Tr5.3x1.25) so they mate, with FDM clearance in the nut.
 
 wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
@@ -84,6 +88,31 @@ const M4_FRAISE_RADIUS: f64 = 1.8;
 const M4_FRAISE_TOP: f64 = 2.9;
 const M4_FRAISE_DEPTH: f64 = 3.0;
 
+// The screws and nuts. The threads are modelled with SolidCraft's thread engine, the same custom
+// trapezoidal thread on the screw and in the nut so they mate, with FDM clearance in the nut.
+const SCREW_RADIUS: f64 = 2.65; // Ø 5.3 rod (the thread's major diameter)
+const THREAD: &str = "Custom Tr5.3x1.25";
+const THREAD_CLEARANCE: f64 = 0.15;
+const NUT_HOLE_RADIUS: f64 = 2.75; // Ø 5.5 hole before threading
+const NUT_HEIGHT: f64 = 4.0;
+const HEX_ACROSS_FLATS: f64 = 8.0;
+const HEX_STOCK_RADIUS: f64 = 4.7; // a little over the hexagon's 8/√3 circumradius
+const EASY_HUB_RADIUS: f64 = 4.1;
+const EASY_LOBE_RADIUS: f64 = 1.5;
+const EASY_LOBE_DISTANCE: f64 = 3.98;
+const EASY_KNOB_HEIGHT: f64 = 4.0;
+const SLOT_HEAD_LARGE: f64 = 3.4; // Ø 6.8 countersunk face
+const SLOT_HEAD_SMALL: f64 = 2.6; // Ø 5.2 at the rod
+const SLOT_HEAD_HEIGHT: f64 = 2.0;
+const SLOT_WIDTH: f64 = 1.0;
+const SLOT_LENGTH: f64 = 7.0;
+const SLOT_DEPTH: f64 = 1.2;
+const COLLAR_RADIUS: f64 = 3.4; // Ø 6.8 at the knob
+const COLLAR_TOP: f64 = 2.6; // Ø 5.2 at the rod
+const EASY_HEAD_HEIGHT: f64 = 5.5; // knob 4 + collar 2, overlapping 0.5
+const SCREW_END: f64 = 4.0; // rod = 4 × length + 3
+const SCREW_EXTRA: f64 = 3.0;
+
 const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
 const Z: [f64; 3] = [0.0, 0.0, 1.0];
@@ -104,6 +133,7 @@ impl Guest for Plugin {
         match entry.as_str() {
             "part" => make_part(&params),
             "clip" => make_clip(&params),
+            "screw" => make_screw(&params),
             _ => Err(invalid("entry", format!("no entry `{entry}`"))),
         }
     }
@@ -1039,6 +1069,252 @@ fn cone(
             "base": base,
             "axis": "X",
             "body_name": body,
+        }),
+    )
+}
+
+// --- Screws and nuts -----------------------------------------------------------------------
+//
+// The `screw` entry holds the fasteners: a slotted countersunk screw, an easy-head screw, a hex
+// nut and an easy-head nut. Screws get a modelled trapezoidal thread down the rod; nuts get the
+// same thread inside their hole, so a screw and a nut mate.
+
+/// The `screw` entry: picks the piece from its `type`.
+fn make_screw(params: &Value) -> Result<String, PluginError> {
+    let kind = params
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or("screw_slot")
+        .to_ascii_lowercase();
+    match kind.as_str() {
+        "screw_slot" => make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_slot"),
+        "screw_easy" => make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_easy"),
+        "nut_hex" => make_nut("nut_hex"),
+        "nut_easy" => make_nut("nut_easy"),
+        _ => Err(invalid("type", format!("no screw type `{kind}`"))),
+    }
+}
+
+/// Builds a screw: a threaded rod of `4 × length + 3` mm with a head at the bottom (a countersunk
+/// slotted head or an easy-head knob), centred on the origin in its own component.
+fn make_screw_part(length: u32, kind: &str) -> Result<String, PluginError> {
+    let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
+    let (family, head_height) = if kind == "screw_slot" {
+        ("Screw slot", SLOT_HEAD_HEIGHT)
+    } else {
+        ("Screw easy", EASY_HEAD_HEIGHT)
+    };
+    let body = unique_body_name(family, &length.to_string())?;
+
+    // The rod, threaded while it is still a plain cylinder.
+    run(
+        "solid.cylinder",
+        json!({
+            "radius": SCREW_RADIUS,
+            "height": rod_len,
+            "base": [0.0, 0.0, head_height],
+            "axis": "Z",
+            "body_name": body,
+        }),
+    )?;
+    thread([SCREW_RADIUS, 0.0, head_height + rod_len / 2.0], 0.0)?;
+
+    // The head, built below the rod and joined to it.
+    let head = format!("{body}__head");
+    if kind == "screw_slot" {
+        run(
+            "solid.cone",
+            json!({
+                "radius": SLOT_HEAD_LARGE,
+                "top_radius": SLOT_HEAD_SMALL,
+                "height": SLOT_HEAD_HEIGHT,
+                "base": [0.0, 0.0, 0.0],
+                "axis": "Z",
+                "body_name": head,
+            }),
+        )?;
+        let slot = format!("{head}__slot");
+        run(
+            "solid.box",
+            json!({
+                "length": SLOT_WIDTH,
+                "width": SLOT_LENGTH,
+                "height": SLOT_DEPTH,
+                "center": [0.0, 0.0, SLOT_DEPTH / 2.0],
+                "body_name": slot,
+            }),
+        )?;
+        run(
+            "solid.combine",
+            json!({
+                "target": head,
+                "tools": [slot],
+                "operation": "cut",
+                "keep_tools": false,
+            }),
+        )?;
+    } else {
+        easy_knob(&head, 0.0, EASY_KNOB_HEIGHT)?;
+        let collar = format!("{head}__collar");
+        run(
+            "solid.cone",
+            json!({
+                "radius": COLLAR_RADIUS,
+                "top_radius": COLLAR_TOP,
+                "height": SLOT_HEAD_HEIGHT,
+                "base": [0.0, 0.0, EASY_KNOB_HEIGHT - 0.5],
+                "axis": "Z",
+                "body_name": collar,
+            }),
+        )?;
+        join(&head, &[collar.as_str()])?;
+    }
+    join(&body, &[head.as_str()])?;
+
+    let total = head_height + rod_len;
+    run(
+        "solid.move",
+        json!({
+            "bodies": [body],
+            "translate": [0.0, 0.0, -total / 2.0],
+        }),
+    )?;
+
+    into_component(&body)?;
+    Ok(json!({
+        "type": kind,
+        "length": length,
+        "body": body,
+        "component": body,
+    })
+    .to_string())
+}
+
+/// Builds a nut: a hex block across flats 8 or an easy-head knob, both 4 mm tall and centred on
+/// the origin, with a threaded hole. Placed in its own component.
+fn make_nut(kind: &str) -> Result<String, PluginError> {
+    let dims = if kind == "nut_hex" { "hex" } else { "easy" };
+    let body = unique_body_name("Nut", dims)?;
+
+    if kind == "nut_hex" {
+        // A cylinder knocked down to a hexagon by three bands of width 8, 60° apart.
+        run(
+            "solid.cylinder",
+            json!({
+                "radius": HEX_STOCK_RADIUS,
+                "height": NUT_HEIGHT,
+                "base": [0.0, 0.0, -NUT_HEIGHT / 2.0],
+                "axis": "Z",
+                "body_name": body,
+            }),
+        )?;
+        for (index, angle) in [0.0_f64, 60.0, 120.0].iter().enumerate() {
+            let band = format!("{body}__band{index}");
+            run(
+                "solid.box",
+                json!({
+                    "length": 20.0,
+                    "width": HEX_ACROSS_FLATS,
+                    "height": NUT_HEIGHT,
+                    "center": [0.0, 0.0, 0.0],
+                    "body_name": band,
+                }),
+            )?;
+            if *angle != 0.0 {
+                run(
+                    "solid.move",
+                    json!({
+                        "bodies": [band],
+                        "axis": Z,
+                        "angle": format!("{angle} deg"),
+                        "origin": [0.0, 0.0, 0.0],
+                    }),
+                )?;
+            }
+            run(
+                "solid.combine",
+                json!({
+                    "target": body,
+                    "tools": [band],
+                    "operation": "intersect",
+                    "keep_tools": false,
+                }),
+            )?;
+        }
+    } else {
+        easy_knob(&body, -NUT_HEIGHT / 2.0, NUT_HEIGHT)?;
+    }
+
+    // A through hole, then the thread cut into its wall.
+    run(
+        "solid.cylinder",
+        json!({
+            "radius": NUT_HOLE_RADIUS,
+            "height": NUT_HEIGHT + 2.0,
+            "base": [0.0, 0.0, -(NUT_HEIGHT + 2.0) / 2.0],
+            "axis": "Z",
+            "operation": "cut",
+            "targets": [body],
+        }),
+    )?;
+    thread([NUT_HOLE_RADIUS, 0.0, 0.0], THREAD_CLEARANCE)?;
+
+    into_component(&body)?;
+    Ok(json!({
+        "type": kind,
+        "body": body,
+        "component": body,
+    })
+    .to_string())
+}
+
+/// Builds the easy-head knob: a hub Ø 8.2 with four Ø 3 lobes 3.98 mm out on the diagonals, so the
+/// tips reach Ø ~11 and the notches stay at Ø 8.2. Extruded `height` from `z_base`, one body.
+fn easy_knob(body: &str, z_base: f64, height: f64) -> Result<(), PluginError> {
+    run(
+        "solid.cylinder",
+        json!({
+            "radius": EASY_HUB_RADIUS,
+            "height": height,
+            "base": [0.0, 0.0, z_base],
+            "axis": "Z",
+            "body_name": body,
+        }),
+    )?;
+    let mut lobes: Vec<String> = Vec::new();
+    for (index, angle) in [45.0_f64, 135.0, 225.0, 315.0].iter().enumerate() {
+        let a = angle.to_radians();
+        let lobe = format!("{body}__lobe{index}");
+        run(
+            "solid.cylinder",
+            json!({
+                "radius": EASY_LOBE_RADIUS,
+                "height": height,
+                "base": [
+                    EASY_LOBE_DISTANCE * a.cos(),
+                    EASY_LOBE_DISTANCE * a.sin(),
+                    z_base,
+                ],
+                "axis": "Z",
+                "body_name": lobe,
+            }),
+        )?;
+        lobes.push(lobe);
+    }
+    let tools: Vec<&str> = lobes.iter().map(String::as_str).collect();
+    join(body, &tools)
+}
+
+/// Cuts a modelled trapezoidal thread into the cylindrical face at `face`; `clearance` moves the
+/// profile away from the material for an FDM fit.
+fn thread(face: [f64; 3], clearance: f64) -> Result<(), PluginError> {
+    run(
+        "solid.thread",
+        json!({
+            "face": face,
+            "designation": THREAD,
+            "modeled": true,
+            "clearance": clearance,
         }),
     )
 }

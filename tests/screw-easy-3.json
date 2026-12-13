@@ -1,0 +1,24 @@
+{
+  "entry": "screw",
+  "description": "Screw easy 3: a threaded rod 15 mm with an easy-head knob.",
+  "params": {
+    "type": "screw_easy",
+    "length": 3
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "screw_easy",
+        "length": 3,
+        "body": "HackBrick Screw easy 3",
+        "component": "HackBrick Screw easy 3"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 558.3145696215
+      }
+    }
+  }
+}

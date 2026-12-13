@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.6.9",
+  "version": "0.6.10",
   "description": "Adds HackBricks parts and clips from two buttons: choose a family (C, LF, L, S, U, T, TC) for a brick part, or a clip type such as the locker. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -17,6 +17,7 @@
       "solid.box",
       "solid.cone",
       "solid.cylinder",
+      "solid.thread",
       "solid.chamfer",
       "solid.pattern.rectangular",
       "solid.combine",
@@ -31,7 +32,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.6.9",
+          "title": "HackBricks 0.6.10",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -179,7 +180,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Clips 0.6.9",
+          "title": "HackBricks Clips 0.6.10",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -235,6 +236,71 @@
           {
             "kind": "ribbon",
             "name": "Clips"
+          },
+          {
+            "kind": "menu",
+            "name": "HackBricks"
+          }
+        ]
+      },
+      {
+        "name": "screw",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "HackBricks Screws 0.6.10",
+          "x-solidcraft-icon": "assets/logo.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "type": {
+              "type": "string",
+              "title": "Type",
+              "default": "screw_slot",
+              "description": "La pièce à créer : une vis ou un écrou.",
+              "oneOf": [
+                {
+                  "const": "screw_slot",
+                  "title": "Vis fraisée fendue",
+                  "x-solidcraft-image": "assets/screws/screw-slot.png"
+                },
+                {
+                  "const": "screw_easy",
+                  "title": "Vis à tête facile",
+                  "x-solidcraft-image": "assets/screws/screw-easy.png"
+                },
+                {
+                  "const": "nut_hex",
+                  "title": "Écrou hexagonal",
+                  "x-solidcraft-image": "assets/screws/nut-hex.png"
+                },
+                {
+                  "const": "nut_easy",
+                  "title": "Écrou à tête facile",
+                  "x-solidcraft-image": "assets/screws/nut-easy.png"
+                }
+              ]
+            },
+            "length": {
+              "type": "integer",
+              "title": "Longueur",
+              "description": "Vis : tige = 4 × longueur + 3 mm (les écrous n'en ont pas).",
+              "default": 3,
+              "minimum": 2,
+              "maximum": 8,
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "in": [
+                  "screw_slot",
+                  "screw_easy"
+                ]
+              }
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Screws"
           },
           {
             "kind": "menu",

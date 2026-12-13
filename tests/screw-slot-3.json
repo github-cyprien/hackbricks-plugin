@@ -1,0 +1,24 @@
+{
+  "entry": "screw",
+  "description": "Screw slot 3: a threaded rod 4x3+3 = 15 mm with a countersunk slotted head.",
+  "params": {
+    "type": "screw_slot",
+    "length": 3
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "screw_slot",
+        "length": 3,
+        "body": "HackBrick Screw slot 3",
+        "component": "HackBrick Screw slot 3"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 301.3766409477
+      }
+    }
+  }
+}

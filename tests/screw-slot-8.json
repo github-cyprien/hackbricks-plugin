@@ -1,0 +1,24 @@
+{
+  "entry": "screw",
+  "description": "Screw slot 8: the longest slotted screw, rod 4x8+3 = 35 mm.",
+  "params": {
+    "type": "screw_slot",
+    "length": 8
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "screw_slot",
+        "length": 8,
+        "body": "HackBrick Screw slot 8",
+        "component": "HackBrick Screw slot 8"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 637.4366969556
+      }
+    }
+  }
+}

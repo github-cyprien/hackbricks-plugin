@@ -1,9 +1,9 @@
 # HackBricks — plugin SolidCraft
 
-Plugin **commande** pour SolidCraft. Il ajoute un bouton **Bricks** et un bouton **Clips** dans
-l'onglet Model. En haut du formulaire Bricks, le champ **Famille** choisit la forme de la pièce ;
-les dimensions qui lui servent apparaissent en dessous. Le bouton **Clips** regroupe les pièces
-d'attache et commence par le **clip** et le **locker**.
+Plugin **commande** pour SolidCraft. Il ajoute un bouton **Bricks**, un bouton **Clips** et un
+bouton **Screws** dans l'onglet Model. En haut du formulaire Bricks, le champ **Famille** choisit
+la forme de la pièce ; les dimensions qui lui servent apparaissent en dessous. Le bouton **Clips**
+regroupe les pièces d'attache ; le bouton **Screws** contient la visserie (vis et écrous).
 
 ## Familles
 
@@ -112,6 +112,33 @@ Chaque locker est centré sur l'origine et placé dans son propre composant (`Ha
 `HackBrick Locker 3 strong`), comme les briques.
 
 
+## Le bouton Screws
+
+Le troisième bouton, **Screws**, contient la visserie : vis et écrous partagent un **filetage
+trapézoïdal modélisé** (Custom Tr5.3x1.25, pas 1,25 mm), donc ils se vissent ensemble. Le champ
+**Type** choisit la pièce ; **Longueur** (2 à 8) ne concerne que les vis.
+
+### Les vis
+
+- **Vis fraisée fendue** (`screw_slot`) : tige filetée Ø5,3 mm de `4 × longueur + 3` mm, tête
+  fraisée Ø6,8→5,2 sur 2 mm, fente 1 × 7 × 1,2 mm.
+- **Vis à tête facile** (`screw_easy`) : même tige, tête à **4 lobes** (moyeu Ø8,2, lobes de
+  pointe Ø~11) et col conique de raccord.
+
+### Les écrous
+
+- **Écrou hexagonal** (`nut_hex`) : 6 pans sur plats 8 mm, hauteur 4 mm, trou taraudé.
+- **Écrou à tête facile** (`nut_easy`) : même tête à 4 lobes, hauteur 4 mm, trou taraudé.
+
+Le filet est coupé par `solid.thread` (modélisé), avec 0,15 mm de jeu dans les écrous pour
+l'impression FDM ; une vis et un écrou partagent la même désignation, donc ils s'assemblent.
+Chaque pièce est centrée sur l'origine et placée dans son propre composant (`HackBrick Screw slot 3`,
+`HackBrick Nut hex`, …).
+
+> Remarque : la tête à 4 lobes est une reconstruction paramétrique (le STL importé d'origine
+> n'était pas fourni).
+
+
 ## Dépôt et mises à jour
 
 Dépôt : https://github.com/github-cyprien/hackbricks-plugin
@@ -203,6 +230,10 @@ temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 - `clip-locker-2`, `clip-locker-3`, `clip-locker-strong-2` : le locker, sans puis avec la case
   **Renforcé** ;
 - `clip-invalid-length`, `clip-invalid-type` : une longueur hors 2–8 ou un type inconnu est refusé ;
+- `screw-slot-2`, `screw-slot-3`, `screw-slot-8` : vis fraisée fendue ;
+- `screw-easy-2`, `screw-easy-3` : vis à tête facile ;
+- `nut-hex`, `nut-easy` : écrous taraudés ;
+- `screw-invalid-type` : un type de visserie inconnu est refusé ;
 - `invalid-family` : une famille inconnue est refusée.
 
 Pour voir le détail d'un échec :
@@ -254,6 +285,10 @@ tournées (`solid.move`, axe Z). Pour le **clip M4**, deux `solid.cone` de plus 
 fraisage) sont coupés en `cut`. Pour le **locker** : `solid.cylinder` pour le fût Ø 5,3 mm, deux
 boîtes de coupe tournées (axe Y) pour les faces trapézoïdales, puis l'élargissement et l'encoche
 de la version renforcée. Le tout finit dans un composant.
+
+Le bouton **Screws** utilise `solid.thread` (filet modélisé) sur la tige de la vis et dans le trou
+de l'écrou, puis `solid.cone`/`solid.cylinder` pour les têtes : la tête à 4 lobes est un moyeu et
+quatre petits cylindres réunis par `solid.combine`.
 
 En **aperçu** (case Aperçu), les trous et les chanfreins sont laissés de côté : la silhouette est la
 même et le redessin est bien plus rapide. L'exécution réelle les ajoute.
