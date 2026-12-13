@@ -82,10 +82,16 @@ cheville qui se glisse dans sa fente.
 Le clip est un barreau de `4 × longueur` mm le long de X, fait de trois cônes coaxiaux (Ø 6,3 en
 bout gauche, 5,0 puis 5,3 au centre, 6,5 en bout droit) ramenés à **3,2 mm d'épaisseur** (Z). Une
 fente trapézoïdale le traverse dans l'épaisseur : **2,0 mm** au fond fermé (−X), **3,2 mm** à
-l'ouverture (+X). Le champ **Longueur** (`length`, 2 à 8, défaut 3) donne sa longueur. La variante
-`clip-a` (fente étroite, 4,6 mm d'épaisseur) et le `clip-m4` (trou de vis) viendront ensuite.
+l'ouverture (+X). Le champ **Longueur** (`length`, 2 à 8, défaut 3) donne sa longueur.
 
-Chaque clip est centré sur l'origine et placé dans son propre composant (`HackBrick Clip 3`).
+### Le clip A (clip-a)
+
+Le clip A garde le même barreau de `4 × longueur` mm et les mêmes cônes (Ø 6,3 aux deux bouts,
+5,0 puis 5,3 au centre), mais il est plus épais — **4,6 mm** — et sa fente est **étroite** :
+**0,8 mm** au fond fermé (−X), **1,2 mm** à l'ouverture (+X). C'est la variante « serrée ».
+
+Chaque clip est centré sur l'origine et placé dans son propre composant (`HackBrick Clip 3`,
+`HackBrick Clip A 3`). Le `clip-m4` (trou de vis) viendra ensuite.
 
 ### Le locker
 
@@ -186,6 +192,7 @@ temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 - `tc-2-2`, `tc-3-4`, `tc-5-3` : TC (Twist Corner), deux bras partageant la brique de coin ;
 - `clip-piece-2`, `clip-piece-3`, `clip-piece-default`, `clip-piece-8` : le clip (clip-x), à
   différentes longueurs ;
+- `clip-a-2`, `clip-a-3`, `clip-a-8` : le clip A (fente étroite) ;
 - `clip-locker-2`, `clip-locker-3`, `clip-locker-strong-2` : le locker, sans puis avec la case
   **Renforcé** ;
 - `clip-invalid-length`, `clip-invalid-type` : une longueur hors 2–8 ou un type inconnu est refusé ;
@@ -233,12 +240,12 @@ Le plugin appelle, dans l'ordre :
    C et LF, les briques à plat et debout de T, ou les deux bras de TC qui partagent le coin) ;
 7. `component.from_bodies` pour placer la pièce dans son propre composant.
 
-Le bouton **Clips** suit sa propre voie. Pour le **clip** : trois `solid.cone` le long de X,
-réunis par `solid.combine` en `join`, une boîte d'épaisseur 3,2 mm en `intersect`, puis une fente
-trapézoïdale taillée en `cut` par deux boîtes tournées (`solid.move`, axe Z). Pour le **locker** :
-`solid.cylinder` pour le fût Ø 5,3 mm, deux boîtes de coupe tournées (axe Y) pour les faces
-trapézoïdales, puis l'élargissement et l'encoche de la version renforcée. Le tout finit dans un
-composant.
+Le bouton **Clips** suit sa propre voie. Pour les **clips** : trois `solid.cone` le long de X,
+réunis par `solid.combine` en `join`, une boîte d'épaisseur (3,2 mm pour clip-x, 4,6 mm pour
+clip-a) en `intersect`, puis une fente trapézoïdale taillée en `cut` par deux boîtes tournées
+(`solid.move`, axe Z). Pour le **locker** : `solid.cylinder` pour le fût Ø 5,3 mm, deux boîtes de
+coupe tournées (axe Y) pour les faces trapézoïdales, puis l'élargissement et l'encoche de la
+version renforcée. Le tout finit dans un composant.
 
 En **aperçu** (case Aperçu), les trous et les chanfreins sont laissés de côté : la silhouette est la
 même et le redessin est bien plus rapide. L'exécution réelle les ajoute.

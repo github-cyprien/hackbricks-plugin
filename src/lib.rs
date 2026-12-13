@@ -44,19 +44,38 @@ const LOCKER_CUT_Z_PAD: f64 = 2.0;
 const LOCKER_NOTCH: f64 = 1.5;
 const LOCKER_NOTCH_DEPTH: f64 = 0.6;
 
-// The clip (clip-x): three coaxial frusta along X, clipped to 3.2 mm thick in Z, with a
-// trapezoidal slot through Z: 2.0 mm wide at the closed (-X) end, 3.2 mm at the open (+X) end.
+// The clips: three coaxial frusta along X, clipped to a thickness in Z, with a trapezoidal slot
+// through Z that is narrow at the closed (-X) end and wider at the open (+X) end.
 const CLIP_END: f64 = 2.2;
-const CLIP_THICKNESS: f64 = 3.2;
 const CLIP_R1: f64 = 3.15;
 const CLIP_R2: f64 = 2.5;
 const CLIP_R3: f64 = 2.65;
-const CLIP_R4: f64 = 3.25;
-const CLIP_SLOT_BOTTOM: f64 = 2.0;
-const CLIP_SLOT_TOP: f64 = 3.2;
 const CLIP_SLOT_OFFSET: f64 = 1.6;
-const CLIP_SLOT_TAPER: f64 = 0.6;
 const CLIP_CUT_LENGTH: f64 = 100.0;
+
+/// What sets the two clip variants apart: the body's thickness, the +X end's flare, and the slot.
+struct ClipSpec {
+    thickness: f64,
+    right_radius: f64,
+    slot_bottom: f64,
+    slot_top: f64,
+}
+
+/// clip-x: a wide slot in a thin 3.2 mm body, with a larger flare at the +X end.
+const CLIP_X: ClipSpec = ClipSpec {
+    thickness: 3.2,
+    right_radius: 3.25,
+    slot_bottom: 2.0,
+    slot_top: 3.2,
+};
+
+/// clip-a: a narrow slot in a thicker 4.6 mm body, both ends 6.3 mm.
+const CLIP_A: ClipSpec = ClipSpec {
+    thickness: 4.6,
+    right_radius: 3.15,
+    slot_bottom: 0.8,
+    slot_top: 1.2,
+};
 
 const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
@@ -686,7 +705,18 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
         .unwrap_or("clip")
         .to_ascii_lowercase();
     match kind.as_str() {
-        "clip" => make_clip_piece(count_range(params, "length", 3, 2, 8)?),
+        "clip" => make_clip_piece(
+            count_range(params, "length", 3, 2, 8)?,
+            &CLIP_X,
+            "Clip",
+            "clip",
+        ),
+        "clip_a" => make_clip_piece(
+            count_range(params, "length", 3, 2, 8)?,
+            &CLIP_A,
+            "Clip A",
+            "clip_a",
+        ),
         "locker" => {
             let length = count_range(params, "length", 3, 2, 8)?;
             make_locker(length, flag(params, "strong", false))
@@ -799,14 +829,18 @@ fn make_locker(length: u32, strong: bool) -> Result<String, PluginError> {
     .to_string())
 }
 
-/// Builds a clip (the `clip-x` variant): three coaxial frusta along X give the outer shape —
-/// 6.3 mm at the left end, 5.0 between, 5.3 at the right, flaring to 6.5 mm — clipped to 3.2 mm
-/// thick in Z. A trapezoidal slot goes through the thickness: 2.0 mm wide at the closed (-X) end
-/// and 3.2 mm at the open (+X) end. `length` sets the overall length (4 × length mm). Centred on
-/// the origin, placed in its own component.
-fn make_clip_piece(length: u32) -> Result<String, PluginError> {
+/// Builds a clip from one of the two specs: three coaxial frusta along X give the outer shape,
+/// clipped to `spec.thickness` in Z, and a trapezoidal slot goes through that thickness, narrow at
+/// the closed (-X) end and wider at the open (+X) end. `length` sets the overall length (4 ×
+/// length mm). Centred on the origin, placed in its own component.
+fn make_clip_piece(
+    length: u32,
+    spec: &ClipSpec,
+    family: &str,
+    kind: &str,
+) -> Result<String, PluginError> {
     let h = 4.0 * length as f64;
-    let body = unique_body_name("Clip", &length.to_string())?;
+    let body = unique_body_name(family, &length.to_string())?;
 
     // Three coaxial frusta along +X, joined into one body.
     let mid = format!("{body}__mid");
@@ -823,7 +857,7 @@ fn make_clip_piece(length: u32) -> Result<String, PluginError> {
         &end,
         [h / 2.0 - CLIP_END, 0.0, 0.0],
         CLIP_R3,
-        CLIP_R4,
+        spec.right_radius,
         CLIP_END,
     )?;
     join(&body, &[mid.as_str(), end.as_str()])?;
@@ -835,7 +869,7 @@ fn make_clip_piece(length: u32) -> Result<String, PluginError> {
         json!({
             "length": h + 10.0,
             "width": 10.0,
-            "height": CLIP_THICKNESS,
+            "height": spec.thickness,
             "center": [0.0, 0.0, 0.0],
             "body_name": thickness,
         }),
@@ -850,19 +884,22 @@ fn make_clip_piece(length: u32) -> Result<String, PluginError> {
         }),
     )?;
 
-    // The slot: a trapezoid prism through Z, closed at -h/2 + 1.6, its sides tapering out by
-    // 0.6 mm each to the open +X end. Box A bounds x and z; the two turned boxes cut away the
-    // side regions beyond |y| = p(x), leaving the tapered slot.
+    // The slot: a trapezoid prism through Z, closed at -h/2 + 1.6, its sides tapering out to the
+    // open +X end. Box A bounds x and z; the two turned boxes cut away the regions beyond
+    // |y| = p(x), leaving the tapered slot.
     let x0 = -h / 2.0 + CLIP_SLOT_OFFSET;
     let run_x = h - 1.5;
-    let beta = (CLIP_SLOT_TAPER / run_x).atan().to_degrees();
+    let half0 = spec.slot_bottom / 2.0;
+    let half1 = spec.slot_top / 2.0;
+    let beta = ((half1 - half0) / run_x).atan().to_degrees();
+    let slot_height = spec.thickness + 2.0;
     let slot = format!("{body}__slot");
     run(
         "solid.box",
         json!({
             "length": run_x,
             "width": 4.0,
-            "height": 4.0,
+            "height": slot_height,
             "center": [x0 + run_x / 2.0, 0.0, 0.0],
             "body_name": slot,
         }),
@@ -873,8 +910,8 @@ fn make_clip_piece(length: u32) -> Result<String, PluginError> {
         json!({
             "length": CLIP_CUT_LENGTH,
             "width": 20.0,
-            "height": 4.0,
-            "center": [x0, 11.0, 0.0],
+            "height": slot_height,
+            "center": [x0, half0 + 10.0, 0.0],
             "body_name": upper,
         }),
     )?;
@@ -884,7 +921,7 @@ fn make_clip_piece(length: u32) -> Result<String, PluginError> {
             "bodies": [upper],
             "axis": Z,
             "angle": format!("{beta} deg"),
-            "origin": [x0, 1.0, 0.0],
+            "origin": [x0, half0, 0.0],
         }),
     )?;
     let lower = format!("{body}__lower");
@@ -893,8 +930,8 @@ fn make_clip_piece(length: u32) -> Result<String, PluginError> {
         json!({
             "length": CLIP_CUT_LENGTH,
             "width": 20.0,
-            "height": 4.0,
-            "center": [x0, -11.0, 0.0],
+            "height": slot_height,
+            "center": [x0, -(half0 + 10.0), 0.0],
             "body_name": lower,
         }),
     )?;
@@ -904,7 +941,7 @@ fn make_clip_piece(length: u32) -> Result<String, PluginError> {
             "bodies": [lower],
             "axis": Z,
             "angle": format!("-{beta} deg"),
-            "origin": [x0, -1.0, 0.0],
+            "origin": [x0, -half0, 0.0],
         }),
     )?;
     run(
@@ -928,7 +965,7 @@ fn make_clip_piece(length: u32) -> Result<String, PluginError> {
 
     into_component(&body)?;
     Ok(json!({
-        "type": "clip",
+        "type": kind,
         "length": length,
         "body": body,
         "component": body,

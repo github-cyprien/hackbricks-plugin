@@ -7,6 +7,6 @@
   },
   "expect": {
     "error": "invalid_input",
-    "message": "must be one of \"clip\", \"locker\""
+    "message": "must be one of \"clip\", \"clip_a\", \"locker\""
   }
 }

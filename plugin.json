@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "description": "Adds HackBricks parts and clips from two buttons: choose a family (C, LF, L, S, U, T, TC) for a brick part, or a clip type such as the locker. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -31,7 +31,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.6.7",
+          "title": "HackBricks 0.6.8",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -179,7 +179,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Clips 0.6.7",
+          "title": "HackBricks Clips 0.6.8",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -193,6 +193,11 @@
                   "const": "clip",
                   "title": "Clip",
                   "x-solidcraft-image": "assets/clips/clip.png"
+                },
+                {
+                  "const": "clip_a",
+                  "title": "Clip A (fente étroite)",
+                  "x-solidcraft-image": "assets/clips/clip-a.png"
                 },
                 {
                   "const": "locker",
