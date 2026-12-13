@@ -1,12 +1,12 @@
 {
   "entry": "clip",
-  "description": "An unknown clip type is refused with the type's message, and nothing is added.",
+  "description": "An unknown clip type is refused by the type field, and nothing is added.",
   "params": {
     "type": "nope",
     "length": 3
   },
   "expect": {
     "error": "invalid_input",
-    "message": "no clip type `nope`"
+    "message": "must be one of \"locker\""
   }
 }

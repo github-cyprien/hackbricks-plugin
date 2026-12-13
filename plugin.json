@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.6.3",
+  "version": "0.6.5",
   "description": "Adds HackBricks parts and clips from two buttons: choose a family (C, LF, L, S, U, T, TC) for a brick part, or a clip type such as the locker. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -31,7 +31,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.6.3",
+          "title": "HackBricks 0.6.5",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -165,7 +165,8 @@
         "slots": [
           {
             "kind": "ribbon",
-            "name": "HackBricks"
+            "name": "HackBricks",
+            "label": "Bricks"
           },
           {
             "kind": "menu",
@@ -178,7 +179,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Clips 0.6.3",
+          "title": "HackBricks Clips 0.6.5",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -192,11 +193,6 @@
                   "const": "locker",
                   "title": "Locker (cheville)",
                   "x-solidcraft-image": "assets/clips/locker.png"
-                },
-                {
-                  "const": "locker_strong",
-                  "title": "Locker renforcé (encoche)",
-                  "x-solidcraft-image": "assets/clips/locker-strong.png"
                 }
               ]
             },
@@ -207,6 +203,16 @@
               "default": 3,
               "minimum": 2,
               "maximum": 8
+            },
+            "strong": {
+              "type": "boolean",
+              "title": "Renforcé (encoche)",
+              "description": "Perce une encoche de 1,5 × 1,5 × 0,6 mm au centre du dessus.",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "locker"
+              }
             }
           }
         },

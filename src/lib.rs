@@ -666,8 +666,10 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
         .unwrap_or("locker")
         .to_ascii_lowercase();
     match kind.as_str() {
-        "locker" => make_locker(count_range(params, "length", 3, 2, 8)?, false),
-        "locker_strong" => make_locker(count_range(params, "length", 3, 2, 8)?, true),
+        "locker" => {
+            let length = count_range(params, "length", 3, 2, 8)?;
+            make_locker(length, flag(params, "strong", false))
+        }
         _ => Err(invalid("type", format!("no clip type `{kind}`"))),
     }
 }
@@ -763,7 +765,7 @@ fn make_locker(length: u32, strong: bool) -> Result<String, PluginError> {
 
     into_component(&body)?;
     Ok(json!({
-        "type": if strong { "locker_strong" } else { "locker" },
+        "type": "locker",
         "length": length,
         "strong": strong,
         "body": body,
@@ -1008,6 +1010,14 @@ fn count_range(
 
 fn count_message(min: u32, max: u32) -> String {
     format!("must be a whole number from {min} to {max}")
+}
+
+/// A true/false field, or the default when it is left out or not a boolean.
+fn flag(params: &Value, field: &str, default: bool) -> bool {
+    params
+        .get(field)
+        .and_then(Value::as_bool)
+        .unwrap_or(default)
 }
 
 fn invalid(field: &str, reason: impl ToString) -> PluginError {

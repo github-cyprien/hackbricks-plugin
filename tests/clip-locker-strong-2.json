@@ -1,14 +1,15 @@
 {
   "entry": "clip",
-  "description": "Locker 2 strong: the same peg with a 1.5 x 1.5 x 0.6 mm notch in the top centre.",
+  "description": "Locker 2 with the Reinforced box ticked: a 1.5 x 1.5 x 0.6 mm notch in the top centre.",
   "params": {
-    "type": "locker_strong",
-    "length": 2
+    "type": "locker",
+    "length": 2,
+    "strong": true
   },
   "expect": {
     "reply": {
       "result": {
-        "type": "locker_strong",
+        "type": "locker",
         "length": 2,
         "strong": true,
         "body": "HackBrick Locker 2 strong",
