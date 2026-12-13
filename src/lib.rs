@@ -92,7 +92,8 @@ const M4_FRAISE_DEPTH: f64 = 3.0;
 // trapezoidal thread on the screw and in the nut so they mate, with FDM clearance in the nut.
 const SCREW_RADIUS: f64 = 2.65; // Ø 5.3 rod (the thread's major diameter)
 const THREAD: &str = "Custom Tr5.3x1.25";
-const THREAD_CLEARANCE: f64 = 0.15;
+const THREAD_CLEARANCE_STRONG: f64 = 0.15;
+const THREAD_CLEARANCE_EASY: f64 = 0.25;
 const NUT_HOLE_RADIUS: f64 = 2.75; // Ø 5.5 hole before threading
 const NUT_HEIGHT: f64 = 4.0;
 const HEX_ACROSS_FLATS: f64 = 8.0;
@@ -1144,8 +1145,8 @@ fn make_screw(params: &Value) -> Result<String, PluginError> {
         "screw_easy" => {
             make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_easy", place)
         }
-        "nut_hex" => make_nut("nut_hex", place),
-        "nut_easy" => make_nut("nut_easy", place),
+        "nut_hex" => make_nut("nut_hex", flag(params, "strong", false), place),
+        "nut_easy" => make_nut("nut_easy", flag(params, "strong", false), place),
         _ => Err(invalid("type", format!("no screw type `{kind}`"))),
     }
 }
@@ -1289,9 +1290,14 @@ fn make_screw_part(length: u32, kind: &str, place: bool) -> Result<String, Plugi
 
 /// Builds a nut: a hex block across flats 8 or an easy-head knob, both 4 mm tall and centred on
 /// the origin, with a threaded hole. Placed in its own component.
-fn make_nut(kind: &str, place: bool) -> Result<String, PluginError> {
-    let dims = if kind == "nut_hex" { "hex" } else { "easy" };
-    let body = unique_body_name("Nut", dims)?;
+fn make_nut(kind: &str, strong: bool, place: bool) -> Result<String, PluginError> {
+    let base = if kind == "nut_hex" { "hex" } else { "easy" };
+    let dims = if strong {
+        format!("{base} strong")
+    } else {
+        base.to_string()
+    };
+    let body = unique_body_name("Nut", &dims)?;
 
     if kind == "nut_hex" {
         // A cylinder knocked down to a hexagon by three bands of width 8, 60° apart.
@@ -1354,7 +1360,12 @@ fn make_nut(kind: &str, place: bool) -> Result<String, PluginError> {
             "targets": [body],
         }),
     )?;
-    thread([NUT_HOLE_RADIUS, 0.0, 0.0], THREAD_CLEARANCE)?;
+    let clearance = if strong {
+        THREAD_CLEARANCE_STRONG
+    } else {
+        THREAD_CLEARANCE_EASY
+    };
+    thread([NUT_HOLE_RADIUS, 0.0, 0.0], clearance)?;
     // Lead-in chamfer on the bottom (-Z) entry of the nut hole.
     const NUT_CHAMFER: f64 = 0.5;
     run(
@@ -1381,6 +1392,7 @@ fn make_nut(kind: &str, place: bool) -> Result<String, PluginError> {
     )?;
     Ok(json!({
         "type": kind,
+        "strong": strong,
         "body": body,
         "component": body,
         "offset": offset,

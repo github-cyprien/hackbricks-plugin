@@ -1,0 +1,20 @@
+{
+  "entry": "screw",
+  "description": "Strong hex nut uses the tighter 0.15 mm thread clearance.",
+  "params": {
+    "type": "nut_hex",
+    "strong": true
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "nut_hex",
+        "strong": true,
+        "body": "HackBrick Nut hex strong"
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}
