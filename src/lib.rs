@@ -141,6 +141,7 @@ impl Guest for Plugin {
 
 /// The `part` entry: a HackBrick part from its `family`.
 fn make_part(params: &Value) -> Result<String, PluginError> {
+    let place = flag(params, "place_beside", true);
     let family = params
         .get("family")
         .and_then(Value::as_str)
@@ -156,18 +157,25 @@ fn make_part(params: &Value) -> Result<String, PluginError> {
                 cube_cells(l, w, h),
                 format!("{l}x{w}x{h}"),
                 vec![l, w, h],
+                place,
             )
         }
         "LF" => {
             let l = count(params, "length", 4)?;
             let w = count(params, "width", 2)?;
-            make_cells("LF", lf_cells(l, w), format!("{l}x{w}"), vec![l, w, 1])
+            make_cells(
+                "LF",
+                lf_cells(l, w),
+                format!("{l}x{w}"),
+                vec![l, w, 1],
+                place,
+            )
         }
         "L" => {
             let l = count(params, "length", 2)?;
             let w = count(params, "width", 2)?;
             let h = count(params, "height", 1)?;
-            make_vertical("L", l, w, h, Top::None, vec![l, w, h])
+            make_vertical("L", l, w, h, Top::None, vec![l, w, h], place)
         }
         "S" | "U" => {
             let l = count(params, "length", 2)?;
@@ -179,16 +187,16 @@ fn make_part(params: &Value) -> Result<String, PluginError> {
             } else {
                 Top::Near(d)
             };
-            make_vertical(&family, l, w, h, top, vec![l, w, d, h])
+            make_vertical(&family, l, w, h, top, vec![l, w, d, h], place)
         }
         "T" => {
             let l = count(params, "length", 5)?;
-            make_twist("T", l)
+            make_twist("T", l, place)
         }
         "TC" => {
             let l = count(params, "length", 5)?;
             let w = count(params, "width", 3)?;
-            make_twist_corner("TC", l, w)
+            make_twist_corner("TC", l, w, place)
         }
         _ => Err(invalid("family", format!("no family `{family}`"))),
     }
@@ -228,8 +236,9 @@ fn finish(
     bricks: u32,
     preview: bool,
     body: &str,
+    place: bool,
 ) -> Result<String, PluginError> {
-    into_component(body)?;
+    let offset = into_component(body, place)?;
     Ok(json!({
         "family": family,
         "size": size,
@@ -237,6 +246,7 @@ fn finish(
         "preview": preview,
         "body": body,
         "component": body,
+        "offset": offset,
     })
     .to_string())
 }
@@ -369,6 +379,7 @@ fn make_cells(
     mut cells: Vec<(i64, i64, i64)>,
     dims: String,
     size: Vec<u32>,
+    place: bool,
 ) -> Result<String, PluginError> {
     cells.sort_unstable();
     cells.dedup();
@@ -406,7 +417,7 @@ fn make_cells(
     if !tools.is_empty() {
         join(&body, &tools)?;
     }
-    finish(family, size, bricks, preview, &body)
+    finish(family, size, bricks, preview, &body, place)
 }
 
 /// Builds one layer: each rectangle is one brick repeated along Y and X, then the rectangles are
@@ -526,6 +537,7 @@ fn make_vertical(
     height: u32,
     top: Top,
     size: Vec<u32>,
+    place: bool,
 ) -> Result<String, PluginError> {
     let dims = size
         .iter()
@@ -616,7 +628,7 @@ fn make_vertical(
     join(&body, &tools)?;
 
     let bricks = width * (length + depth + height);
-    finish(family, size, bricks, preview, &body)
+    finish(family, size, bricks, preview, &body, place)
 }
 
 // --- Twist parts --------------------------------------------------------------------------
@@ -697,20 +709,25 @@ fn twist_arm(
 }
 
 /// Builds T (Twist): one straight arm of `length` bricks along Y, centred on the origin.
-fn make_twist(family: &str, length: u32) -> Result<String, PluginError> {
+fn make_twist(family: &str, length: u32, place: bool) -> Result<String, PluginError> {
     let dims = length.to_string();
     let body = unique_body_name(family, &dims)?;
     let preview = is_preview();
     let cy = (length as f64 - 1.0) * BRICK_SIZE / 2.0;
     twist_arm(&body, length, 0.0, -cy, Arm::AlongY, preview)?;
-    finish(family, vec![length], length, preview, &body)
+    finish(family, vec![length], length, preview, &body, place)
 }
 
 /// Builds TC (Twist Corner): a `length`-brick arm along Y and a `width`-brick arm along X that share
 /// the corner flat brick, so the strip turns 90° in the plan. The stood-up bricks lean towards the
 /// inside of the corner (+X on the Y arm, +Y on the X arm), as the hand-built TC-5-3 example. The
 /// corner brick is built by both arms; the union merges the two copies. Centred on the origin.
-fn make_twist_corner(family: &str, length: u32, width: u32) -> Result<String, PluginError> {
+fn make_twist_corner(
+    family: &str,
+    length: u32,
+    width: u32,
+    place: bool,
+) -> Result<String, PluginError> {
     let dims = format!("{length}x{width}");
     let body = unique_body_name(family, &dims)?;
     let preview = is_preview();
@@ -725,7 +742,7 @@ fn make_twist_corner(family: &str, length: u32, width: u32) -> Result<String, Pl
     join(&body, &[arm_x.as_str()])?;
 
     let bricks = length + width - 1;
-    finish(family, vec![length, width], bricks, preview, &body)
+    finish(family, vec![length, width], bricks, preview, &body, place)
 }
 
 // --- Clips ---------------------------------------------------------------------------------
@@ -736,6 +753,7 @@ fn make_twist_corner(family: &str, length: u32, width: u32) -> Result<String, Pl
 
 /// The `clip` entry: picks the piece from its `type`.
 fn make_clip(params: &Value) -> Result<String, PluginError> {
+    let place = flag(params, "place_beside", true);
     let kind = params
         .get("type")
         .and_then(Value::as_str)
@@ -748,6 +766,7 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
             "Clip",
             "clip",
             false,
+            place,
         ),
         "clip_a" => make_clip_piece(
             count_range(params, "length", 3, 2, 8)?,
@@ -755,6 +774,7 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
             "Clip A",
             "clip_a",
             false,
+            place,
         ),
         "clip_m4" => make_clip_piece(
             count_range(params, "length", 3, 2, 8)?,
@@ -762,10 +782,11 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
             "Clip M4",
             "clip_m4",
             true,
+            place,
         ),
         "locker" => {
             let length = count_range(params, "length", 3, 2, 8)?;
-            make_locker(length, flag(params, "strong", false))
+            make_locker(length, flag(params, "strong", false), place)
         }
         _ => Err(invalid("type", format!("no clip type `{kind}`"))),
     }
@@ -776,7 +797,7 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
 /// two sides taper. `length` sets the height (4 × length − 1.8 mm). `strong` widens the taper to
 /// the clip's slot (2.0 mm at the bottom, 3.2 mm at the top) and cuts a 1.5 × 1.5 × 0.6 mm notch
 /// in the top centre. Centred on the origin, placed in its own component.
-fn make_locker(length: u32, strong: bool) -> Result<String, PluginError> {
+fn make_locker(length: u32, strong: bool, place: bool) -> Result<String, PluginError> {
     let height = 4.0 * length as f64 - 1.8;
     let (half_bottom, half_top) = if strong {
         (LOCKER_STRONG_HALF_BOTTOM, LOCKER_STRONG_HALF_TOP)
@@ -864,13 +885,14 @@ fn make_locker(length: u32, strong: bool) -> Result<String, PluginError> {
         )?;
     }
 
-    into_component(&body)?;
+    let offset = into_component(&body, place)?;
     Ok(json!({
         "type": "locker",
         "length": length,
         "strong": strong,
         "body": body,
         "component": body,
+        "offset": offset,
     })
     .to_string())
 }
@@ -886,6 +908,7 @@ fn make_clip_piece(
     family: &str,
     kind: &str,
     m4: bool,
+    place: bool,
 ) -> Result<String, PluginError> {
     let h = 4.0 * length as f64;
     let body = unique_body_name(family, &length.to_string())?;
@@ -1041,12 +1064,13 @@ fn make_clip_piece(
         )?;
     }
 
-    into_component(&body)?;
+    let offset = into_component(&body, place)?;
     Ok(json!({
         "type": kind,
         "length": length,
         "body": body,
         "component": body,
+        "offset": offset,
     })
     .to_string())
 }
@@ -1081,23 +1105,28 @@ fn cone(
 
 /// The `screw` entry: picks the piece from its `type`.
 fn make_screw(params: &Value) -> Result<String, PluginError> {
+    let place = flag(params, "place_beside", true);
     let kind = params
         .get("type")
         .and_then(Value::as_str)
         .unwrap_or("screw_slot")
         .to_ascii_lowercase();
     match kind.as_str() {
-        "screw_slot" => make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_slot"),
-        "screw_easy" => make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_easy"),
-        "nut_hex" => make_nut("nut_hex"),
-        "nut_easy" => make_nut("nut_easy"),
+        "screw_slot" => {
+            make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_slot", place)
+        }
+        "screw_easy" => {
+            make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_easy", place)
+        }
+        "nut_hex" => make_nut("nut_hex", place),
+        "nut_easy" => make_nut("nut_easy", place),
         _ => Err(invalid("type", format!("no screw type `{kind}`"))),
     }
 }
 
 /// Builds a screw: a threaded rod of `4 × length + 3` mm with a head at the bottom (a countersunk
 /// slotted head or an easy-head knob), centred on the origin in its own component.
-fn make_screw_part(length: u32, kind: &str) -> Result<String, PluginError> {
+fn make_screw_part(length: u32, kind: &str, place: bool) -> Result<String, PluginError> {
     let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
     let (family, head_height) = if kind == "screw_slot" {
         ("Screw slot", SLOT_HEAD_HEIGHT)
@@ -1180,19 +1209,20 @@ fn make_screw_part(length: u32, kind: &str) -> Result<String, PluginError> {
         }),
     )?;
 
-    into_component(&body)?;
+    let offset = into_component(&body, place)?;
     Ok(json!({
         "type": kind,
         "length": length,
         "body": body,
         "component": body,
+        "offset": offset,
     })
     .to_string())
 }
 
 /// Builds a nut: a hex block across flats 8 or an easy-head knob, both 4 mm tall and centred on
 /// the origin, with a threaded hole. Placed in its own component.
-fn make_nut(kind: &str) -> Result<String, PluginError> {
+fn make_nut(kind: &str, place: bool) -> Result<String, PluginError> {
     let dims = if kind == "nut_hex" { "hex" } else { "easy" };
     let body = unique_body_name("Nut", dims)?;
 
@@ -1259,11 +1289,12 @@ fn make_nut(kind: &str) -> Result<String, PluginError> {
     )?;
     thread([NUT_HOLE_RADIUS, 0.0, 0.0], THREAD_CLEARANCE)?;
 
-    into_component(&body)?;
+    let offset = into_component(&body, place)?;
     Ok(json!({
         "type": kind,
         "body": body,
         "component": body,
+        "offset": offset,
     })
     .to_string())
 }
@@ -1416,8 +1447,15 @@ fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginErro
     Ok(())
 }
 
-/// Puts the finished body in its own component, so parts can be jointed to one another.
-fn into_component(body: &str) -> Result<(), PluginError> {
+/// Puts the finished body in its own component, so parts can be jointed to one another. With
+/// `place` set the body is first moved clear of the other bodies; the offset it moved by is
+/// returned (`[0, 0]` when it stayed).
+fn into_component(body: &str, place: bool) -> Result<[f64; 2], PluginError> {
+    let offset = if place {
+        place_beside(body)?
+    } else {
+        [0.0, 0.0]
+    };
     let moved = reply("component.from_bodies", json!({"bodies": [body]}))?;
     let made_component = moved
         .get("components")
@@ -1429,7 +1467,89 @@ fn into_component(body: &str) -> Result<(), PluginError> {
             "the new body was not made into a component",
         ));
     }
-    Ok(())
+    Ok(offset)
+}
+
+/// Moves the new body in 8 mm steps along +X until its bounding box overlaps no other body, and
+/// returns the offset. Boxes that only touch are clear. Refuses when 512 mm is still not enough.
+fn place_beside(body: &str) -> Result<[f64; 2], PluginError> {
+    let document = reply(
+        "document.inspect",
+        json!({"bodies": true, "measure": true, "timeline": false}),
+    )?;
+    let Some(bodies) = document.get("bodies").and_then(Value::as_array) else {
+        return Ok([0.0, 0.0]);
+    };
+    let mut mine: Option<[f64; 6]> = None;
+    let mut others: Vec<[f64; 6]> = Vec::new();
+    for entry in bodies {
+        let name = entry
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let Some(bounds) = bounding_box(entry) else {
+            continue;
+        };
+        if name == body {
+            mine = Some(bounds);
+        } else {
+            others.push(bounds);
+        }
+    }
+    let (Some(mine), false) = (mine, others.is_empty()) else {
+        return Ok([0.0, 0.0]);
+    };
+
+    const STEP: f64 = 8.0;
+    const MAX_STEPS: u32 = 64;
+    for step in 0..=MAX_STEPS {
+        let dx = STEP * step as f64;
+        let shifted = [
+            mine[0] + dx,
+            mine[1] + dx,
+            mine[2],
+            mine[3],
+            mine[4],
+            mine[5],
+        ];
+        if !others.iter().any(|other| boxes_overlap(&shifted, other)) {
+            if dx != 0.0 {
+                run(
+                    "solid.move",
+                    json!({"bodies": [body], "translate": [dx, 0.0, 0.0]}),
+                )?;
+            }
+            return Ok([dx, 0.0]);
+        }
+    }
+    Err(invalid(
+        "place_beside",
+        format!(
+            "no free spot within {} mm along +X; uncheck Placer à côté",
+            STEP * MAX_STEPS as f64
+        ),
+    ))
+}
+
+/// A body's bounding box as `[min_x, max_x, min_y, max_y, min_z, max_z]`.
+fn bounding_box(entry: &Value) -> Option<[f64; 6]> {
+    let bbox = entry.get("bbox")?;
+    let min = bbox.get("min")?.as_array()?;
+    let max = bbox.get("max")?.as_array()?;
+    let at = |list: &Vec<Value>, index: usize| list.get(index)?.as_f64();
+    Some([
+        at(min, 0)?,
+        at(max, 0)?,
+        at(min, 1)?,
+        at(max, 1)?,
+        at(min, 2)?,
+        at(max, 2)?,
+    ])
+}
+
+/// Whether two boxes overlap; boxes that only touch are not overlapping.
+fn boxes_overlap(a: &[f64; 6], b: &[f64; 6]) -> bool {
+    a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2] && a[4] < b[5] && a[5] > b[4]
 }
 
 /// The hourglass hole through the brick centred at `b`.

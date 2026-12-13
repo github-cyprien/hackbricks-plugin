@@ -1,0 +1,34 @@
+{
+  "entry": "part",
+  "design": "occupied.json",
+  "description": "A new brick is moved 8 mm along +X to clear the body already at the origin.",
+  "params": {
+    "family": "C",
+    "length": 1,
+    "width": 1,
+    "height": 1,
+    "place_beside": true
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "C",
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "bricks": 1,
+        "body": "HackBrick C 1x1x1",
+        "component": "HackBrick C 1x1x1",
+        "offset": [
+          8,
+          0
+        ]
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

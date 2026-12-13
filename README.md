@@ -139,6 +139,18 @@ Chaque pièce est centrée sur l'origine et placée dans son propre composant (`
 > n'était pas fourni).
 
 
+## Placement automatique
+
+Les trois boutons ont une case **Placer à côté** (cochée par défaut). Cochée, la pièce est comparée
+aux autres corps du dessin : si sa boîte englobante chevauche la leur, elle est décalée par pas de
+**8 mm vers +X** jusqu'à une place libre (des boîtes qui se touchent conviennent). La réponse donne
+le décalage `offset`. Au-delà de 512 mm sans place, l'ajout est refusé.
+
+Décoche la case pour poser la pièce exactement à l'origine, par exemple pour l'engager dans un
+trou. Le contrôle se fait sur les **boîtes englobantes** : jamais de chevauchement, parfois un
+décalage un peu plus grand que nécessaire.
+
+
 ## Dépôt et mises à jour
 
 Dépôt : https://github.com/github-cyprien/hackbricks-plugin
@@ -234,6 +246,8 @@ temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 - `screw-easy-2`, `screw-easy-3` : vis à tête facile ;
 - `nut-hex`, `nut-easy` : écrous taraudés ;
 - `screw-invalid-type` : un type de visserie inconnu est refusé ;
+- `place-beside`, `place-beside-off`, `place-clip` : placement automatique sur un dessin déjà
+  occupé (décalage de 8 mm, étape multiple, ou posé à l'origine si décoché) ;
 - `invalid-family` : une famille inconnue est refusée.
 
 Pour voir le détail d'un échec :
