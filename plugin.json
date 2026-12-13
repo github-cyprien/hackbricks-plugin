@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.6.17",
+  "version": "0.6.18",
   "description": "Adds HackBricks parts and clips from two buttons: choose a family (C, LF, L, S, U, T, TC) for a brick part, or a clip type such as the locker. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -32,7 +32,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.6.17",
+          "title": "HackBricks 0.6.18",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -186,7 +186,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Clips 0.6.17",
+          "title": "HackBricks Clips 0.6.18",
           "x-solidcraft-icon": "assets/icons/clip.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -229,7 +229,7 @@
             "strong": {
               "type": "boolean",
               "title": "Renforcé (plus large + encoche)",
-              "description": "Élargit le locker (2,0 mm en bas, 3,2 mm en haut) et perce une encoche de 1,5 × 1,5 × 0,6 mm au centre du dessus.",
+              "description": "Élargit le locker (2,0 mm en bas, 3,0 mm en haut) et perce une encoche de 1,5 × 1,5 × 0,6 mm au centre du dessus.",
               "default": false,
               "x-solidcraft-visible-when": {
                 "field": "type",
@@ -260,7 +260,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Screws 0.6.17",
+          "title": "HackBricks Screws 0.6.18",
           "x-solidcraft-icon": "assets/icons/screw.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {

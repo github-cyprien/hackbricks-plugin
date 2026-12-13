@@ -33,15 +33,15 @@ const BRICK_HEIGHT: f64 = 4.0;
 const CHAMFER_DISTANCE: f64 = 0.2;
 const MAX_PER_SIDE: u32 = 30;
 
-// The locker: a vertical peg, Ø 5.3 mm, tapering from 1.8 mm wide at the bottom to 3.1 mm at the
+// The locker: a vertical peg, Ø 5.1 mm, tapering from 1.8 mm wide at the bottom to 2.9 mm at the
 // top; `length` units of 4 mm less the 1.8 mm base give its height. The strong version is wider
-// (2.0 mm at the bottom, 3.2 mm at the top, the clip's slot size) and has a 1.5 x 1.5 x 0.6 mm
-// notch cut into the top centre.
-const LOCKER_RADIUS: f64 = 2.65;
+// (2.0 mm at the bottom, 3.0 mm at the top) and has a 1.5 x 1.5 x 0.6 mm notch cut into the top
+// centre.
+const LOCKER_RADIUS: f64 = 2.55;
 const LOCKER_HALF_BOTTOM: f64 = 0.9;
-const LOCKER_HALF_TOP: f64 = 1.55;
+const LOCKER_HALF_TOP: f64 = 1.45;
 const LOCKER_STRONG_HALF_BOTTOM: f64 = 1.0;
-const LOCKER_STRONG_HALF_TOP: f64 = 1.6;
+const LOCKER_STRONG_HALF_TOP: f64 = 1.5;
 const LOCKER_CUT_LENGTH: f64 = 20.0;
 const LOCKER_CUT_WIDTH: f64 = 12.0;
 const LOCKER_CUT_Z_PAD: f64 = 2.0;
@@ -794,11 +794,11 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
     }
 }
 
-/// Builds a locker: a vertical cylinder Ø 5.3 mm whose cross-section is a trapezoid that widens
-/// upwards (1.8 mm at the bottom, 3.1 mm at the top), so the front and back stay round while the
-/// two sides taper. `length` sets the height (4 × length − 1.8 mm). `strong` widens the taper to
-/// the clip's slot (2.0 mm at the bottom, 3.2 mm at the top) and cuts a 1.5 × 1.5 × 0.6 mm notch
-/// in the top centre. Centred on the origin, placed in its own component.
+/// Builds a locker: a vertical cylinder Ø 5.1 mm whose cross-section is a trapezoid that widens
+/// upwards (1.8 mm at the bottom, 2.9 mm at the top), so the front and back stay round while the
+/// two sides taper. `length` sets the height (4 × length − 1.8 mm). `strong` widens the taper
+/// (2.0 mm at the bottom, 3.0 mm at the top) and cuts a 1.5 × 1.5 × 0.6 mm notch in the top
+/// centre. Centred on the origin, placed in its own component.
 fn make_locker(length: u32, strong: bool, place: bool) -> Result<String, PluginError> {
     let height = 4.0 * length as f64 - 1.8;
     let (half_bottom, half_top) = if strong {

@@ -101,12 +101,11 @@ Chaque clip est centré sur l'origine et placé dans son propre composant (`Hack
 
 ### Le locker
 
-Le locker est un cylindre de Ø 5,3 mm dont la section est un trapèze qui s'élargit vers le haut :
-1,8 mm en bas, 3,1 mm en haut ; les faces avant et arrière restent arrondies. Le champ
+Le locker est un cylindre de Ø 5,1 mm dont la section est un trapèze qui s'élargit vers le haut :
+1,8 mm en bas, 2,9 mm en haut ; les faces avant et arrière restent arrondies. Le champ
 **Longueur** (`length`, 2 à 8, défaut 3) fixe sa hauteur : `4 × longueur − 1,8` mm, soit 10,2 mm
 pour 3. La case **Renforcé** (`strong`) rend le locker un peu plus large — 2,0 mm en bas et
-3,2 mm en haut, la taille de la fente du clip — et perce en plus une encoche de 1,5 × 1,5 ×
-0,6 mm au centre du dessus.
+3,0 mm en haut — et perce en plus une encoche de 1,5 × 1,5 × 0,6 mm au centre du dessus.
 
 Chaque locker est centré sur l'origine et placé dans son propre composant (`HackBrick Locker 3`,
 `HackBrick Locker 3 strong`), comme les briques.
@@ -305,7 +304,7 @@ Le bouton **Clips** suit sa propre voie. Pour les **clips** : trois `solid.cone`
 réunis par `solid.combine` en `join`, une boîte d'épaisseur (3,2 mm pour clip-x, 4,6 mm pour
 clip-a et clip-m4) en `intersect`, puis une fente trapézoïdale taillée en `cut` par deux boîtes
 tournées (`solid.move`, axe Z). Pour le **clip M4**, deux `solid.cone` de plus (le trou et le
-fraisage) sont coupés en `cut`. Pour le **locker** : `solid.cylinder` pour le fût Ø 5,3 mm, deux
+fraisage) sont coupés en `cut`. Pour le **locker** : `solid.cylinder` pour le fût Ø 5,1 mm, deux
 boîtes de coupe tournées (axe Y) pour les faces trapézoïdales, puis l'élargissement et l'encoche
 de la version renforcée. Le tout finit dans un composant.
 
