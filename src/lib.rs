@@ -210,17 +210,22 @@ impl DialogGuest for Plugin {
         if !stored.is_object() {
             return Ok("{}".to_string());
         }
-        let mut patch = stored.clone();
+        let mut patch = serde_json::Map::new();
+        if let Some(fields) = stored.as_object() {
+            for (name, value) in fields {
+                patch.insert(name.clone(), json!({"value": value}));
+            }
+        }
         if initial {
             if let Some(field) = if entry == "part" {
                 Some("family")
             } else {
                 Some("type")
             } {
-                patch[field] = values[field].clone();
+                patch.insert(field.to_string(), json!({"value": values[field]}));
             }
         }
-        Ok(patch.to_string())
+        Ok(Value::Object(patch).to_string())
     }
 }
 
