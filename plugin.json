@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.6.33",
+  "version": "0.6.34",
   "description": "Adds HackBricks parts and mounts (family C, LF, L, T, TC, M, S, U) from Bricks, and fasteners and clips from Attach (screws, nuts, clips, lockers). Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -37,7 +37,7 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.6.33",
+          "title": "HackBricks 0.6.34",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -196,7 +196,11 @@
               "default": 27,
               "minimum": 8,
               "maximum": 240,
-              "unit": "mm"
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "family",
+                "eq": "M"
+              }
             },
             "board_width": {
               "type": "number",
@@ -205,7 +209,11 @@
               "default": 27.5,
               "minimum": 5,
               "maximum": 200,
-              "unit": "mm"
+              "unit": "mm",
+              "x-solidcraft-visible-when": {
+                "field": "family",
+                "eq": "M"
+              }
             },
             "place_beside": {
               "type": "boolean",
@@ -233,7 +241,7 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Attach 0.6.33",
+          "title": "HackBricks Attach 0.6.34",
           "x-solidcraft-icon": "assets/icons/screw.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
