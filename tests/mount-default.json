@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "Default mount for a 27 x 27.5 mm board: 4 bricks, tabs computed at 2 and 2 mm.",
   "params": {
+    "remember": false,
     "family": "M"
   },
   "expect": {

@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "TC 5 x 3: the twist strip turns 90° in the plan, 5 bricks along Y and 3 along X sharing the corner brick.",
   "params": {
+    "remember": false,
     "family": "TC",
     "length": 5,
     "width": 3

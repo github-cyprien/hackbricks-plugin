@@ -2,6 +2,7 @@
   "entry": "attach",
   "description": "A nut height outside 1 to 5 steps is refused.",
   "params": {
+    "remember": false,
     "type": "nut_hex",
     "height": 6
   },

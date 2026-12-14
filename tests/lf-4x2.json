@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "LF 4 x 2: a flat L, four bricks along Y and a branch of two along X.",
   "params": {
+    "remember": false,
     "family": "LF",
     "length": 4,
     "width": 2

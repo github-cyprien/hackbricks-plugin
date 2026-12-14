@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "A brick rests on Z=0 (centred in X and Y) so exported parts sit on the build plate.",
   "params": {
+    "remember": false,
     "family": "C",
     "length": 1,
     "width": 1,

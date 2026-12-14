@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "TC 2 x 2: the smallest corner, both arms one brick after the shared corner.",
   "params": {
+    "remember": false,
     "family": "TC",
     "length": 2,
     "width": 2

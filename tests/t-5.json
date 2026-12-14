@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "T 5: five bricks along Y, alternating flat and stood-up, as the hand-built hackbricks-T-5.sc example.",
   "params": {
+    "remember": false,
     "family": "T",
     "length": 5
   },

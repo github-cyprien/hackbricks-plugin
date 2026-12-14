@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "U 1 x 1 x 1 x 1: the smallest U, one brick per arm and one wall course.",
   "params": {
+    "remember": false,
     "family": "U",
     "length": 1,
     "width": 1,

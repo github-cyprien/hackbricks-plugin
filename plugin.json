@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.6.31",
+  "version": "0.6.32",
   "description": "Adds HackBricks parts and mounts (family C, LF, L, T, TC, M, S, U) from Bricks, and fasteners and clips from Attach (screws, nuts, clips, lockers). Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -37,14 +37,14 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.6.31",
+          "title": "HackBricks 0.6.32",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
             "remember": {
               "type": "boolean",
               "title": "Reprendre les derniers paramètres",
-              "default": false,
+              "default": true,
               "description": "Utilise les paramètres de la dernière pièce de cette famille enregistrés dans ce design. Décochez pour repartir des valeurs ci-dessous."
             },
             "family": {
@@ -233,14 +233,14 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Attach 0.6.31",
+          "title": "HackBricks Attach 0.6.32",
           "x-solidcraft-icon": "assets/icons/screw.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
             "remember": {
               "type": "boolean",
               "title": "Reprendre les derniers paramètres",
-              "default": false,
+              "default": true,
               "description": "Utilise les paramètres du dernier outil de ce type enregistrés dans ce design. Décochez pour repartir des valeurs ci-dessous."
             },
             "type": {

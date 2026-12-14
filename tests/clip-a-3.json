@@ -2,6 +2,7 @@
   "entry": "attach",
   "description": "Clip A 3: a 12 mm long, 4.6 mm thick bar with both ends 6.3 mm and a narrow 0.8 to 1.2 mm slot.",
   "params": {
+    "remember": false,
     "type": "clip_a",
     "length": 3
   },

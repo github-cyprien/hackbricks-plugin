@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "U 2 x 3 x 4 x 2: three bricks wide, a top arm longer than the bottom one and a two-course wall.",
   "params": {
+    "remember": false,
     "family": "U",
     "length": 2,
     "width": 3,

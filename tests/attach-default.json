@@ -1,7 +1,7 @@
 {
   "entry": "attach",
   "description": "The Attach button defaults to a length 3 easy-head screw (first in the Type list).",
-  "params": {},
+  "params": {"remember": false},
   "expect": {
     "reply": {
       "result": {

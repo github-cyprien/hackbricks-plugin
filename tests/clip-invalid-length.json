@@ -2,6 +2,7 @@
   "entry": "attach",
   "description": "A locker length outside 2 to 8 is refused, and nothing is added.",
   "params": {
+    "remember": false,
     "type": "locker",
     "length": 12
   },

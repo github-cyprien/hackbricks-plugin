@@ -2,6 +2,7 @@
   "entry": "attach",
   "description": "Screw slot 2: a threaded rod 4x2+3 = 11 mm with a countersunk slotted head.",
   "params": {
+    "remember": false,
     "type": "screw_slot",
     "length": 2
   },

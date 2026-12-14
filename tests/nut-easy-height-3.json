@@ -2,6 +2,7 @@
   "entry": "attach",
   "description": "Easy nut three height steps tall (12 mm).",
   "params": {
+    "remember": false,
     "type": "nut_easy",
     "height": 3
   },
@@ -18,7 +19,7 @@
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 529.4947479855429
+        "volume_mm3": 575.1624646850232
       }
     }
   }

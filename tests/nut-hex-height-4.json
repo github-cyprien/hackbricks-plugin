@@ -2,6 +2,7 @@
   "entry": "attach",
   "description": "Hex nut 4 height steps tall (16 mm).",
   "params": {
+    "remember": false,
     "type": "nut_hex",
     "height": 4
   },
@@ -18,7 +19,7 @@
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 527.9305819237197
+        "volume_mm3": 589.3853087968741
       }
     }
   }

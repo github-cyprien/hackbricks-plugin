@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "Mount for a 51.6 x 28.2 mm ESP32 board: 7 bricks, tabs at 2 mm, 56 x 13.6 mm.",
   "params": {
+    "remember": false,
     "board_length": 51.6,
     "board_width": 28.2,
     "family": "M"

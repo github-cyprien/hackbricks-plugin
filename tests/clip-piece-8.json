@@ -2,6 +2,7 @@
   "entry": "attach",
   "description": "Clip 8: the longest clip, 32 mm long, to exercise the slot taper over the full length.",
   "params": {
+    "remember": false,
     "type": "clip",
     "length": 8
   },

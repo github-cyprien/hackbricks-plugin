@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "A board length below 8 mm is refused by the field, and nothing is added.",
   "params": {
+    "remember": false,
     "board_length": 4,
     "family": "M"
   },

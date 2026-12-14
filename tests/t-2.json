@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "T 2: one flat brick (hole up) and one stood-up brick (hole along X), holes 90° apart.",
   "params": {
+    "remember": false,
     "family": "T",
     "length": 2
   },

@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "T 3: flat, stood-up, flat; the strip twists 90° at each brick.",
   "params": {
+    "remember": false,
     "family": "T",
     "length": 3
   },

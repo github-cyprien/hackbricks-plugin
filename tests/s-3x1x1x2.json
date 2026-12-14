@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "S 3 x 1 x 1 x 2: a three-brick foot one brick wide, a two-course wall, and a one-brick return.",
   "params": {
+    "remember": false,
     "family": "S",
     "length": 3,
     "width": 1,

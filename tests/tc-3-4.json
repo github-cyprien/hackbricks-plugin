@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "TC 3 x 4: a short Y arm and a longer X arm, sharing the corner.",
   "params": {
+    "remember": false,
     "family": "TC",
     "length": 3,
     "width": 4

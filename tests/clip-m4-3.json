@@ -2,6 +2,7 @@
   "entry": "attach",
   "description": "Clip M4 3: a 12 mm Clip A body with an O3 to 3.6 mm hole and a 5.8 mm countersink at the +X face.",
   "params": {
+    "remember": false,
     "type": "clip_m4",
     "length": 3
   },

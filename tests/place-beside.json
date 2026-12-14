@@ -3,6 +3,7 @@
   "design": "occupied.json",
   "description": "A new brick is aligned at Y=0 (min_y=0) and moved 8 mm along +X to clear the body already at the origin.",
   "params": {
+    "remember": false,
     "family": "C",
     "length": 1,
     "width": 1,

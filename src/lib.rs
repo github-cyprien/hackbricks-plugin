@@ -172,9 +172,6 @@ impl DialogGuest for Plugin {
         if !flag(&values, "remember", false) {
             return Ok("{}".to_string());
         }
-        let Some(key) = settings_key(&entry, &values) else {
-            return Ok("{}".to_string());
-        };
         let metadata = reply(
             "document.inspect",
             json!({
@@ -183,13 +180,47 @@ impl DialogGuest for Plugin {
                 "timeline": false,
             }),
         )?;
-        let Some(stored) = metadata.get("metadata").and_then(|value| value.get(&key)) else {
+        let metadata = metadata.get("metadata").unwrap_or(&Value::Null);
+        let mut values = values;
+        let initial = initial_dialog_values(&entry, &values);
+        if initial {
+            if let (Some(last_key), Some(field)) = (
+                last_settings_key(&entry),
+                if entry == "part" {
+                    Some("family")
+                } else {
+                    Some("type")
+                },
+            ) {
+                if let Some(last) = metadata
+                    .get(last_key)
+                    .and_then(|value| value.get(field))
+                    .and_then(Value::as_str)
+                {
+                    values[field] = Value::String(last.to_string());
+                }
+            }
+        }
+        let Some(key) = settings_key(&entry, &values) else {
+            return Ok("{}".to_string());
+        };
+        let Some(stored) = metadata.get(&key) else {
             return Ok("{}".to_string());
         };
         if !stored.is_object() {
             return Ok("{}".to_string());
         }
-        Ok(stored.to_string())
+        let mut patch = stored.clone();
+        if initial {
+            if let Some(field) = if entry == "part" {
+                Some("family")
+            } else {
+                Some("type")
+            } {
+                patch[field] = values[field].clone();
+            }
+        }
+        Ok(patch.to_string())
     }
 }
 
@@ -203,6 +234,54 @@ fn settings_key(entry: &str, params: &Value) -> Option<String> {
         _ => return None,
     };
     Some(format!("{REMEMBER_KEY_PREFIX}{entry}.{kind}"))
+}
+
+fn last_settings_key(entry: &str) -> Option<&'static str> {
+    match entry {
+        "part" => Some("io.hackbricks.settings.part.last"),
+        "attach" => Some("io.hackbricks.settings.attach.last"),
+        _ => None,
+    }
+}
+
+fn setting_kind(entry: &str, params: &Value) -> Option<String> {
+    match entry {
+        "part" => Some(
+            params
+                .get("family")
+                .and_then(Value::as_str)
+                .unwrap_or("C")
+                .to_string(),
+        ),
+        "attach" => Some(
+            params
+                .get("type")
+                .and_then(Value::as_str)
+                .unwrap_or("screw_easy")
+                .to_string(),
+        ),
+        _ => None,
+    }
+}
+
+fn initial_dialog_values(entry: &str, params: &Value) -> bool {
+    match entry {
+        "part" => {
+            params.get("family").and_then(Value::as_str) == Some("C")
+                && params.get("length").and_then(Value::as_i64) == Some(2)
+                && params.get("width").and_then(Value::as_i64) == Some(2)
+                && params.get("height").and_then(Value::as_i64) == Some(1)
+                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
+        }
+        "attach" => {
+            params.get("type").and_then(Value::as_str) == Some("screw_easy")
+                && params.get("length").and_then(Value::as_i64) == Some(3)
+                && params.get("height").and_then(Value::as_i64) == Some(1)
+                && params.get("strong").and_then(Value::as_bool) == Some(false)
+                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
+        }
+        _ => false,
+    }
 }
 
 fn remembered_params(entry: &str, params: &Value) -> Value {
@@ -243,7 +322,18 @@ fn save_remembered(entry: &str, params: &Value) -> Result<(), PluginError> {
     run(
         "document.metadata.set",
         json!({"key": key, "value": remembered_params(entry, params)}),
-    )
+    )?;
+    if let Some(last_key) = last_settings_key(entry) {
+        let field = if entry == "part" { "family" } else { "type" };
+        run(
+            "document.metadata.set",
+            json!({
+                "key": last_key,
+                "value": {field: setting_kind(entry, params).unwrap_or_default()}
+            }),
+        )?;
+    }
+    Ok(())
 }
 
 /// The `part` entry: a HackBrick part from its `family`.

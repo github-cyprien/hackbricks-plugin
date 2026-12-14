@@ -2,6 +2,7 @@
   "entry": "part",
   "description": "C 2 x 2 x 1: two bricks along Y, two along X, one layer.",
   "params": {
+    "remember": false,
     "family": "C",
     "length": 2,
     "width": 2,
