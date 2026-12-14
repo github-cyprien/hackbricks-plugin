@@ -1,0 +1,12 @@
+{
+  "entry": "part",
+  "description": "A board length below 8 mm is refused by the field, and nothing is added.",
+  "params": {
+    "board_length": 4,
+    "family": "M"
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "must be at least 8"
+  }
+}

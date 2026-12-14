@@ -1,5 +1,5 @@
 {
-  "entry": "screw",
+  "entry": "attach",
   "description": "Screw slot 3: a threaded rod 4x3+3 = 15 mm with a countersunk slotted head.",
   "params": {
     "type": "screw_slot",

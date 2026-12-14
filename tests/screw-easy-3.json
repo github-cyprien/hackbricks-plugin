@@ -1,5 +1,5 @@
 {
-  "entry": "screw",
+  "entry": "attach",
   "description": "Screw easy 3: a threaded rod 15 mm with an easy-head knob.",
   "params": {
     "type": "screw_easy",

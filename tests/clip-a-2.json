@@ -1,5 +1,5 @@
 {
-  "entry": "clip",
+  "entry": "attach",
   "description": "Clip A 2: an 8 mm long, 4.6 mm thick bar of three frusta with a narrow 0.8 to 1.2 mm slot.",
   "params": {
     "type": "clip_a",

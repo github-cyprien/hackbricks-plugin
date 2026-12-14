@@ -1,0 +1,32 @@
+{
+  "entry": "part",
+  "description": "Mount for a 19.5 x 13.3 mm one-button board: 3 bricks, tabs at 2 and 1 mm, 24 x 12.6 mm.",
+  "params": {
+    "board_length": 19.5,
+    "board_width": 13.3,
+    "family": "M"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "breakout",
+        "board": [
+          19.5,
+          13.3
+        ],
+        "holes": 3,
+        "tabs": [
+          2,
+          1
+        ],
+        "body": "HackBrick Brick mount 19.5x13.3"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 592.9213741140051
+      }
+    }
+  }
+}

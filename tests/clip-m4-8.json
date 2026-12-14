@@ -1,5 +1,5 @@
 {
-  "entry": "clip",
+  "entry": "attach",
   "description": "Clip M4 8: the longest clip-m4, 32 mm long, with the hole and countersink through it.",
   "params": {
     "type": "clip_m4",
@@ -17,7 +17,7 @@
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 320.0997360920
+        "volume_mm3": 320.099736092
       }
     }
   }

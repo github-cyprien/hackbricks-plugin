@@ -1,5 +1,5 @@
 {
-  "entry": "screw",
+  "entry": "attach",
   "description": "An unknown screw type is refused by the type field, and nothing is added.",
   "params": {
     "type": "nope",
@@ -7,6 +7,6 @@
   },
   "expect": {
     "error": "invalid_input",
-    "message": "must be one of \"screw_easy\", \"nut_easy\", \"screw_slot\", \"nut_hex\""
+    "message": "must be one of \"screw_easy\", \"nut_easy\", \"screw_slot\", \"nut_hex\", \"clip_a\", \"clip\", \"locker\", \"clip_m4\""
   }
 }

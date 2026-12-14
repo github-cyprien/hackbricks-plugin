@@ -1,0 +1,25 @@
+{
+  "entry": "part",
+  "design": "occupied.json",
+  "description": "A mount is moved 16 mm along +X to clear the 8 mm body already at the origin.",
+  "params": {
+    "board_length": 27,
+    "board_width": 27.5,
+    "place_beside": true,
+    "family": "M"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "body": "HackBrick Brick mount 27x27.5",
+        "offset": [
+          16,
+          0
+        ]
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

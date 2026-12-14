@@ -1,0 +1,30 @@
+{
+  "entry": "part",
+  "description": "Default mount for a 27 x 27.5 mm board: 4 bricks, tabs computed at 2 and 2 mm.",
+  "params": {
+    "family": "M"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "breakout",
+        "board": [
+          27,
+          27.5
+        ],
+        "holes": 4,
+        "tabs": [
+          2,
+          2
+        ],
+        "body": "HackBrick Brick mount 27x27.5"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 892.8338321520079
+      }
+    }
+  }
+}

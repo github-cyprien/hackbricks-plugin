@@ -1,5 +1,5 @@
 {
-  "entry": "clip",
+  "entry": "attach",
   "description": "Locker 2: a 6.2 mm high peg, 1.8 mm wide at the bottom and 3.1 mm at the top.",
   "params": {
     "type": "locker",

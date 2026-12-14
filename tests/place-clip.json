@@ -1,5 +1,5 @@
 {
-  "entry": "clip",
+  "entry": "attach",
   "design": "occupied.json",
   "description": "A new clip-a is moved 16 mm along +X (two 8 mm steps) to clear the body at the origin.",
   "params": {

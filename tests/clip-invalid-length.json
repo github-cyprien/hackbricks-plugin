@@ -1,5 +1,5 @@
 {
-  "entry": "clip",
+  "entry": "attach",
   "description": "A locker length outside 2 to 8 is refused, and nothing is added.",
   "params": {
     "type": "locker",

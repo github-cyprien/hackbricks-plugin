@@ -1,0 +1,25 @@
+{
+  "entry": "attach",
+  "description": "Hex nut 5 height steps tall (20 mm).",
+  "params": {
+    "type": "nut_hex",
+    "height": 5
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "nut_hex",
+        "height": 5,
+        "height_mm": 20,
+        "body": "HackBrick Nut hex h5",
+        "component": "HackBrick Nut hex h5"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 737.9915346501317
+      }
+    }
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "entry": "screw",
+  "entry": "attach",
   "description": "Strong hex nut uses the tighter 0.15 mm thread clearance.",
   "params": {
     "type": "nut_hex",

@@ -1,0 +1,12 @@
+{
+  "entry": "attach",
+  "description": "A nut height outside 1 to 5 steps is refused.",
+  "params": {
+    "type": "nut_hex",
+    "height": 6
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "at most 5"
+  }
+}

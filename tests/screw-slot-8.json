@@ -1,5 +1,5 @@
 {
-  "entry": "screw",
+  "entry": "attach",
   "description": "Screw slot 8: the longest slotted screw, rod 4x8+3 = 35 mm.",
   "params": {
     "type": "screw_slot",

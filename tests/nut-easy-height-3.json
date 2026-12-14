@@ -1,0 +1,25 @@
+{
+  "entry": "attach",
+  "description": "Easy nut three height steps tall (12 mm).",
+  "params": {
+    "type": "nut_easy",
+    "height": 3
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "nut_easy",
+        "height": 3,
+        "height_mm": 12,
+        "body": "HackBrick Nut easy h3",
+        "component": "HackBrick Nut easy h3"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 575.1624646850232
+      }
+    }
+  }
+}

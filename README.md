@@ -1,9 +1,10 @@
 # HackBricks — plugin SolidCraft
 
-Plugin **commande** pour SolidCraft. Il ajoute un bouton **Bricks**, un bouton **Clips** et un
-bouton **Screws** dans l'onglet Model. En haut du formulaire Bricks, le champ **Famille** choisit
-la forme de la pièce ; les dimensions qui lui servent apparaissent en dessous. Le bouton **Clips**
-regroupe les pièces d'attache ; le bouton **Screws** contient la visserie (vis et écrous).
+Plugin **commande** pour SolidCraft. Il ajoute un bouton **Bricks** et un bouton **Attach** dans
+l'onglet Model. En haut du formulaire Bricks, le champ **Famille** choisit la forme de la pièce ;
+les dimensions qui lui servent apparaissent en dessous. La famille **M (bricks mounts)** fabrique
+un support pour carte breakout à partir de sa longueur et de sa largeur. Le bouton **Attach**
+regroupe la visserie (vis et écrous) et les pièces d'attache (clips et lockers).
 
 ## Familles
 
@@ -12,10 +13,18 @@ regroupe les pièces d'attache ; le bouton **Screws** contient la visserie (vis 
 | **C** (Cube, 3 dimensions) | Longueur (Y) × Largeur (X) × Hauteur (Z) |
 | **LF** (L à plat, 2 dimensions) | Longueur (Y) × Largeur (X) |
 | **L** (L en hauteur, 3 dimensions) | Longueur (Y) × Largeur (X) × Hauteur (Z) |
-| **S** (S en hauteur, 4 dimensions) | Longueur (pied, Y) × Largeur (X) × Profondeur (retour, Y) × Hauteur (paroi, Z) |
-| **U** (U en hauteur, 4 dimensions) | Longueur (bras bas, Y) × Largeur (X) × Profondeur (bras haut, Y) × Hauteur (paroi, Z) |
 | **T** (Twist, longueur seule) | Longueur (Y) |
 | **TC** (Twist Corner, 2 dimensions) | Longueur (bras Y) × Largeur (bras X) |
+| **M** (bricks mounts) | Longueur plaque × Largeur plaque (mm) |
+| **S** (S en hauteur, 4 dimensions) | Longueur (pied, Y) × Largeur (X) × Profondeur (retour, Y) × Hauteur (paroi, Z) |
+| **U** (U en hauteur, 4 dimensions) | Longueur (bras bas, Y) × Largeur (X) × Profondeur (bras haut, Y) × Hauteur (paroi, Z) |
+
+C'est l'ordre de la liste **Famille** : C, LF, L, T, TC, M, S, U.
+
+Les formulaires **Bricks** et **Attach** proposent **Reprendre les derniers paramètres**. Lorsque la
+case est cochée, le formulaire recharge, dans le design courant, les paramètres de la dernière pièce
+de la famille ou du type choisi. Les familles et types gardent chacun leur propre configuration ; la
+case est décochée par défaut pour conserver le comportement standard des tests et des appels directs.
 
 ## La brique
 
@@ -71,52 +80,50 @@ Si le design contient déjà un corps de ce nom, le plugin prend le nom libre su
 Chaque dimension va de **1 à 30** briques.
 
 
-## Le bouton Clips
+## La famille M (bricks mounts)
 
-Le deuxième bouton, **Clips**, regroupe les pièces qui attachent les HackBricks les unes aux
-autres. Le champ **Type** propose, dans l'ordre, **Clip A** (par défaut), **Clip** (`clip-x`),
-**Locker** (la cheville) et **Clip M4**.
+La famille **M (bricks mounts)** du bouton Bricks fabrique le support d'une **carte breakout**
+(plaque électronique) à partir de deux mesures seulement :
 
-### Le clip (clip-x)
+- **Longueur plaque** (`board_length`, en mm, défaut **27**, de 8 à 240) : le long de la rangée de
+  briques (Y) ;
+- **Largeur plaque** (`board_width`, en mm, défaut **27,5**, de 5 à 200) : en travers (X).
 
-Le clip est un barreau de `4 × longueur` mm le long de X, fait de trois cônes coaxiaux (Ø 6,3 en
-bout gauche, 5,0 puis 5,3 au centre, 6,5 en bout droit) ramenés à **3,2 mm d'épaisseur** (Z). Une
-fente trapézoïdale le traverse dans l'épaisseur : **2,0 mm** au fond fermé (−X), **3,2 mm** à
-l'ouverture (+X). Le champ **Longueur** (`length`, 2 à 8, défaut 3) donne sa longueur.
+Le support reprend le modèle OpenSCAD `openscad/breakout-boards.scad`, avec les mêmes briques
+chamfreinées que le reste du plugin :
 
-### Le clip A (clip-a)
+- une rangée de briques de `holes = ceil((longueur + 0,4 + 2) / 8)` cellules le long de Y ;
+- une joue pleine sur un grand côté ;
+- un taquet à chaque extrémité : un petit bloc et deux lames triangulaires (en bas et en haut) qui
+  laissent une fente horizontale de **2,4 mm** pour la carte.
 
-Le clip A garde le même barreau de `4 × longueur` mm et les mêmes cônes (Ø 6,3 aux deux bouts,
-5,0 puis 5,3 au centre), mais il est plus épais — **4,6 mm** — et sa fente est **étroite** :
-**0,8 mm** au fond fermé (−X), **1,2 mm** à l'ouverture (+X). C'est la variante « serrée ».
+Les deux taquets sont placés **automatiquement** d'après les deux mesures :
 
-### Le clip M4 (clip-m4)
+- `xShift = round((holes × 8 − (longueur + 0,4)) / 2)` les déplace en longueur ;
+- `yShift = round((ceil((largeur + 0,4) / 8) × 8 − (largeur + 0,4)) / 2)` les déplace en largeur.
 
-Le clip M4 reprend le corps du clip A (4,6 mm d'épaisseur, fente 0,8 → 1,2 mm) et le perce d'un
-trou traversant le long de X — Ø 3,0 mm au bout −X, Ø 3,6 mm au bout +X — avec un fraisage de
-Ø 5,8 mm sur 3 mm à l'ouverture +X.
+Les **rainures** indiquent les décalages des taquets, ce ne sont pas des graduations décoratives :
+elles sont identiques (0,4 mm de large et de profondeur, 2,4 mm de haut), espacées de **1 mm**, et
+leur nombre vaut le décalage. Sur les deux grands côtés, il y a `xShift` rainures à partir de
+**1 mm** de chaque extrémité ; sur les deux extrémités, il y a `yShift` rainures à partir de
+**2 mm** du bord extérieur.
 
-Chaque clip est centré sur l'origine et placé dans son propre composant (`HackBrick Clip 3`,
-`HackBrick Clip A 3`, `HackBrick Clip M4 3`).
-
-### Le locker
-
-Le locker est un cylindre de Ø 5,1 mm dont la section est un trapèze qui s'élargit vers le haut :
-1,8 mm en bas, 2,9 mm en haut ; les faces avant et arrière restent arrondies. Le champ
-**Longueur** (`length`, 2 à 8, défaut 3) fixe sa hauteur : `4 × longueur − 1,8` mm, soit 10,2 mm
-pour 3. La case **Renforcé** (`strong`) rend le locker un peu plus large — 2,0 mm en bas et
-3,0 mm en haut — et perce en plus une encoche de 1,5 × 1,5 × 0,6 mm au centre du dessus.
-
-Chaque locker est centré sur l'origine et placé dans son propre composant (`HackBrick Locker 3`,
-`HackBrick Locker 3 strong`), comme les briques.
+Par exemple, une carte de **51,6 × 28,2 mm** donne un support de **13,6 × 56 × 4 mm** (7 briques,
+taquets à 2 mm) ; une carte de **19,5 × 13,3 mm** donne **12,6 × 24 × 4 mm** (3 briques, taquets à
+2 et 1 mm). Le support est posé sur Z=0, son bord avant sur Y=0, et placé dans son propre composant
+`HackBrick Brick mount 51.6x28.2`.
 
 
-## Le bouton Screws
+## Le bouton Attach
 
-Le troisième bouton, **Screws**, contient la visserie : vis et écrous partagent un **filetage
-trapézoïdal modélisé** (Custom Tr5.3x1.25, pas 1,25 mm), donc ils se vissent ensemble. Le champ
-**Type** propose, dans l'ordre, **Vis à tête facile** (par défaut), **Écrou à tête facile**,
-**Vis fraisée fendue** et **Écrou hexagonal** ; **Longueur** (2 à 8) ne concerne que les vis.
+Le deuxième bouton, **Attach**, regroupe la visserie et les pièces qui attachent les HackBricks
+les unes aux autres. Le champ **Type** propose, dans l'ordre : **Vis à tête facile** (par défaut),
+**Écrou à tête facile**, **Vis fraisée fendue**, **Écrou hexagonal**, **Clip A**, **Clip**,
+**Locker** et **Clip M4**.
+
+Les champs s'adaptent au type : **Longueur** (`length`, 2 à 8, défaut 3) pour les vis, les clips
+et le locker ; **Hauteur** (`height`, 1 à 5 pas de 4 mm, défaut 1) pour les écrous ; **Renforcé**
+(`strong`) pour les écrous (filetage serré) et le locker (plus large avec encoche).
 
 ### Les vis
 
@@ -127,15 +134,54 @@ trapézoïdal modélisé** (Custom Tr5.3x1.25, pas 1,25 mm), donc ils se vissent
 
 Les deux vis ont un petit bout lisse de **0,5 mm** à chaque extrémité, au **diamètre du fond de
 filet** (Ø3,75) : le bout du haut guide l'écrou, celui du bas raccorde la tête. Le filet s'arrête
-donc à 0,5 mm des deux bouts.
+donc à 0,5 mm des deux bouts. Une vis et un écrou partagent un **filetage trapézoïdal modélisé**
+(Custom Tr5.3x1.25, pas 1,25 mm), donc ils se vissent ensemble.
 
 ### Les écrous
 
-- **Écrou hexagonal** (`nut_hex`) : 6 pans sur plats 8 mm, hauteur 4 mm, trou taraudé.
-- **Écrou à tête facile** (`nut_easy`) : même tête à 4 lobes, hauteur 4 mm, trou taraudé.
+- **Écrou hexagonal** (`nut_hex`) : 6 pans sur plats 8 mm, trou taraudé.
+- **Écrou à tête facile** (`nut_easy`) : même tête à 4 lobes, trou taraudé.
 
-Le filet est coupé par `solid.thread` (modélisé), avec 0,15 mm de jeu dans les écrous pour
-l'impression FDM ; une vis et un écrou partagent la même désignation, donc ils s'assemblent.
+Le champ **Hauteur** (`height`, de 1 à 5, défaut **1**) donne la hauteur des deux écrous en pas de
+**4 mm** : 1 = 4 mm (écrou d'origine), 2 = 8 mm, 3 = 12 mm, 4 = 16 mm, 5 = 20 mm. L'écrou reste
+centré sur l'origine en Z ; le trou et le filetage suivent toute la hauteur, avec le chanfrein
+d'entrée sur la face du dessus. Au-delà de 1, le nom du corps porte la hauteur (`HackBrick Nut hex
+h2`, `HackBrick Nut easy h3`) ; à 1, les noms restent `HackBrick Nut hex` et `HackBrick Nut easy`.
+
+Le filet est coupé par `solid.thread` (modélisé), avec 0,15 mm de jeu dans les écrous quand
+**Renforcé** est coché pour l'impression FDM (0,25 mm décoché) ; une vis et un écrou partagent la
+même désignation, donc ils s'assemblent.
+
+### Les clips
+
+Le **clip** (`clip`, clip-x) est un barreau de `4 × longueur` mm le long de X, fait de trois cônes
+coaxiaux (Ø 6,3 en bout gauche, 5,0 puis 5,3 au centre, 6,5 en bout droit) ramenés à **3,2 mm
+d'épaisseur** (Z). Une fente trapézoïdale le traverse dans l'épaisseur : **2,0 mm** au fond fermé
+(−X), **3,2 mm** à l'ouverture (+X).
+
+Le **clip A** (`clip_a`) garde le même barreau de `4 × longueur` mm et les mêmes cônes (Ø 6,3 aux
+deux bouts, 5,0 puis 5,3 au centre), mais il est plus épais — **4,6 mm** — et sa fente est
+**étroite** : **0,8 mm** au fond fermé (−X), **1,2 mm** à l'ouverture (+X). C'est la variante
+« serrée ».
+
+Le **clip M4** (`clip_m4`) reprend le corps du clip A (4,6 mm d'épaisseur, fente 0,8 → 1,2 mm) et
+le perce d'un trou traversant le long de X — Ø 3,0 mm au bout −X, Ø 3,6 mm au bout +X — avec un
+fraisage de Ø 5,8 mm sur 3 mm à l'ouverture +X.
+
+Chaque clip est centré sur l'origine et placé dans son propre composant (`HackBrick Clip 3`,
+`HackBrick Clip A 3`, `HackBrick Clip M4 3`).
+
+### Le locker
+
+Le **locker** est un cylindre de Ø 5,1 mm dont la section est un trapèze qui s'élargit vers le
+haut : 1,8 mm en bas, 2,9 mm en haut ; les faces avant et arrière restent arrondies. Le champ
+**Longueur** (`length`, 2 à 8, défaut 3) fixe sa hauteur : `4 × longueur − 1,8` mm, soit 10,2 mm
+pour 3. La case **Renforcé** (`strong`) rend le locker un peu plus large — 2,0 mm en bas et
+3,0 mm en haut — et perce en plus une encoche de 1,5 × 1,5 × 0,6 mm au centre du dessus.
+
+Chaque locker est centré sur l'origine et placé dans son propre composant (`HackBrick Locker 3`,
+`HackBrick Locker 3 strong`), comme les briques.
+
 Chaque pièce est centrée sur l'origine et placée dans son propre composant (`HackBrick Screw slot 3`,
 `HackBrick Nut hex`, …).
 
@@ -145,14 +191,14 @@ Chaque pièce est centrée sur l'origine et placée dans son propre composant (`
 
 ## Placement automatique
 
-Les trois boutons ont une case **Placer à côté** (cochée par défaut). Cochée, la pièce est comparée
+Les deux boutons ont une case **Placer à côté** (cochée par défaut). Cochée, la pièce est comparée
 aux autres corps du dessin : si sa boîte englobante chevauche la leur, elle est décalée par pas de
 **8 mm vers +X** jusqu'à une place libre (des boîtes qui se touchent conviennent). La réponse donne
 le décalage `offset`. Au-delà de 512 mm sans place, l'ajout est refusé.
 
-En plus, les **briques** du bouton Bricks sont **posées sur Z=0** (centrées en X et Y) : un export
-de plusieurs briques vers le slicer les met toutes sur le plateau. Les clips et la visserie restent
-centrés sur l'origine.
+En plus, les **briques** et les **mounts** (famille M) du bouton Bricks sont **posés sur Z=0** (le
+mount a son bord avant sur Y=0) : un export vers le slicer les met sur le plateau. Les clips et la visserie
+restent centrés sur l'origine.
 
 Décoche la case pour poser la pièce exactement à l'origine, par exemple pour l'engager dans un
 trou. Le contrôle se fait sur les **boîtes englobantes** : jamais de chevauchement, parfois un
@@ -243,8 +289,12 @@ temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 - `l-2x2x1`, `l-2x2x2`, `l-3x2x3`, `l-1x1x1` : L, avec la paroi tournée à 90° ;
 - `t-2`, `t-3`, `t-5` : T (Twist), rubans de 2, 3 et 5 briques alternées ;
 - `tc-2-2`, `tc-3-4`, `tc-5-3` : TC (Twist Corner), deux bras partageant la brique de coin ;
-- `clip-piece-2`, `clip-piece-3`, `clip-piece-default`, `clip-piece-8` : le clip (clip-x), à
-  différentes longueurs ;
+- `mount-esp32`, `mount-button`, `mount-default` : famille M (bricks mounts) pour 51,6 × 28,2,
+  19,5 × 13,3 et 27 × 27,5 mm, taquets calculés ;
+- `mount-invalid-size` : une dimension de plaque hors bornes est refusée ;
+- `place-mount` : placement automatique d'un mount sur un dessin déjà occupé ;
+- `attach-default` : le bouton Attach, sans type choisi, donne la vis à tête facile de longueur 3 ;
+- `clip-piece-2`, `clip-piece-3`, `clip-piece-8` : le clip (clip-x), à différentes longueurs ;
 - `clip-a-2`, `clip-a-3`, `clip-a-8` : le clip A (fente étroite) ;
 - `clip-m4-2`, `clip-m4-3`, `clip-m4-8` : le clip M4 (trou et fraisage) ;
 - `clip-locker-2`, `clip-locker-3`, `clip-locker-strong-2` : le locker, sans puis avec la case
@@ -252,7 +302,10 @@ temporaire et joue chaque cas de `tests/` sur une vraie session SolidCraft :
 - `clip-invalid-length`, `clip-invalid-type` : une longueur hors 2–8 ou un type inconnu est refusé ;
 - `screw-slot-2`, `screw-slot-3`, `screw-slot-8` : vis fraisée fendue ;
 - `screw-easy-2`, `screw-easy-3` : vis à tête facile ;
-- `nut-hex`, `nut-easy` : écrous taraudés ;
+- `nut-hex`, `nut-easy` : écrous taraudés, hauteur 1 ;
+- `nut-hex-height-2` à `nut-hex-height-5`, `nut-easy-height-3` : écrous plus hauts (2 à 5 pas de
+  4 mm) ;
+- `nut-invalid-height` : une hauteur hors 1–5 est refusée ;
 - `screw-invalid-type` : un type de visserie inconnu est refusé ;
 - `ground-brick` : une brique repose sur Z=0 (centrée en X/Y) pour un export slicer à plat ;
 - `place-beside`, `place-beside-off`, `place-clip` : placement automatique sur un dessin déjà
@@ -268,7 +321,7 @@ solidcraft-cli plugin test dist/hackbricks --json --out /tmp/hackbricks-tests
 ## Installer
 
 Dans SolidCraft : **Preferences › Plugins › Install plugin…**, puis choisir
-`dist/hackbricks.zip`. Les boutons **Bricks** et **Clips** apparaissent dans l'onglet Model.
+`dist/hackbricks.zip`. Les boutons **Bricks** et **Attach** apparaissent dans l'onglet Model.
 
 ## Modifier le plugin
 
@@ -301,7 +354,13 @@ Le plugin appelle, dans l'ordre :
    C et LF, les briques à plat et debout de T, ou les deux bras de TC qui partagent le coin) ;
 7. `component.from_bodies` pour placer la pièce dans son propre composant.
 
-Le bouton **Clips** suit sa propre voie. Pour les **clips** : trois `solid.cone` le long de X,
+La famille **M (bricks mounts)** construit d'abord la rangée de briques (`solid.box` + `solid.cone` +
+`solid.chamfer`, répétée par `solid.pattern.rectangular`), la joue et les deux blocs de taquet
+(`solid.box`), puis les quatre lames triangulaires (`solid.wedge` tournée par `solid.move`). Tout
+est joint, puis les graduations de 1 mm sont taillées par côté : un cutter répété par
+`solid.pattern.rectangular` et coupé avec `solid.combine`. La pièce finit dans son composant.
+
+Le bouton **Attach** réunit visserie et clips. Pour les **clips** : trois `solid.cone` le long de X,
 réunis par `solid.combine` en `join`, une boîte d'épaisseur (3,2 mm pour clip-x, 4,6 mm pour
 clip-a et clip-m4) en `intersect`, puis une fente trapézoïdale taillée en `cut` par deux boîtes
 tournées (`solid.move`, axe Z). Pour le **clip M4**, deux `solid.cone` de plus (le trou et le
@@ -309,7 +368,7 @@ fraisage) sont coupés en `cut`. Pour le **locker** : `solid.cylinder` pour le f
 boîtes de coupe tournées (axe Y) pour les faces trapézoïdales, puis l'élargissement et l'encoche
 de la version renforcée. Le tout finit dans un composant.
 
-Le bouton **Screws** utilise `solid.thread` (filet modélisé) sur la tige de la vis et dans le trou
+Pour la visserie, **Attach** utilise `solid.thread` (filet modélisé) sur la tige de la vis et dans le trou
 de l'écrou, puis `solid.cone`/`solid.cylinder` pour les têtes : la tête à 4 lobes est un moyeu et
 quatre petits cylindres réunis par `solid.combine`.
 

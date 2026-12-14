@@ -1,5 +1,5 @@
 {
-  "entry": "screw",
+  "entry": "attach",
   "description": "Hex nut: across flats 8, 4 mm tall, threaded through.",
   "params": {
     "type": "nut_hex"
@@ -15,7 +15,7 @@
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 139.3225208539
+        "volume_mm3": 143.56661757582276
       }
     }
   }

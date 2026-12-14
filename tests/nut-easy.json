@@ -1,5 +1,5 @@
 {
-  "entry": "screw",
+  "entry": "attach",
   "description": "Easy nut: the four-lobe knob, 4 mm tall, threaded through.",
   "params": {
     "type": "nut_easy"
@@ -15,7 +15,7 @@
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 184.1169821063
+        "volume_mm3": 188.36107882819
       }
     }
   }

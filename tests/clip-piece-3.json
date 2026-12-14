@@ -1,5 +1,5 @@
 {
-  "entry": "clip",
+  "entry": "attach",
   "description": "Clip 3: a 12 mm long bar of three frusta, 3.2 mm thick, with a 2.0 to 3.2 mm trapezoidal slot.",
   "params": {
     "type": "clip",
@@ -17,7 +17,7 @@
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 107.2092763710
+        "volume_mm3": 107.209276371
       }
     }
   }

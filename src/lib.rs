@@ -1,9 +1,9 @@
 //! HackBricks: generates HackBricks parts in the open design.
 //!
-//! The `part` entry makes a HackBrick part: seven families, chosen by `family`: C (a 3D grid), L and
+//! The `part` entry makes a HackBrick part: eight families, chosen by `family`: C (a 3D grid), L and
 //! LF (L shaped), S and U (three segments), T (a straight strip whose bricks alternate between
-//! flat and stood on edge) and TC (the same strip turned 90° in the plan, two arms sharing a
-//! corner). Every cell is the standard HackBrick: an 8 x 8 x 4 mm block with an hourglass hole
+//! flat and stood on edge), TC (the same strip turned 90° in the plan, two arms sharing a
+//! corner) and M (a breakout-board mount, from the board's length and width). Every cell is the standard HackBrick: an 8 x 8 x 4 mm block with an hourglass hole
 //! through it (two cones meeting at a 2.6 mm waist) and 0.2 mm chamfers on its twelve outer edges.
 //! Holes point up (Z), except the walls of L, S and U, whose bricks are turned 90° so their holes
 //! point along Y, the stood-up bricks of T (turned about Y, holes along X) and the stood-up bricks
@@ -11,20 +11,21 @@
 //! blocks with the same chamfers. Cells are one brick pitch apart (8 mm in X and Y); a part rests
 //! on Z=0 (centred in X and Y), its bricks joined into one body, placed in its own component.
 //!
-//! The `clip` entry makes the pieces that lock parts together. The `clip` (clip-x) is a
+//! The `attach` entry makes both the fasteners and the pieces that lock parts together. The `clip` (clip-x) is a
 //! 4 × length mm bar of three coaxial frusta along X, 3.2 mm thick, with a 2.0 → 3.2 mm
 //! trapezoidal slot through it. The `locker` is a vertical peg, Ø 5.3 mm, tapering from 1.8 mm
 //! wide at the bottom to 3.1 mm at the top; its reinforced version widens to 2.0–3.2 mm and adds
 //! a notch in the top.
 //!
-//! The `screw` entry makes the fasteners: a countersunk slotted screw, an easy-head screw, a hex
-//! nut and an easy-head nut. Screws and nuts share one modelled trapezoidal thread (Custom
+//! Its fasteners are a countersunk slotted screw, an easy-head screw, a hex nut and an easy-head
+//! nut. Screws and nuts share one modelled trapezoidal thread (Custom
 //! Tr5.3x1.25) so they mate, with FDM clearance in the nut.
 
-wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
+wit_bindgen::generate!({ path: "wit", world: "command-dialog-plugin" });
 
 use craft::plugin::commands;
 use craft::plugin::types::{FieldFailure, PluginError};
+use exports::craft::plugin::dialog_provider::Guest as DialogGuest;
 use exports::craft::plugin::entry::Guest;
 use serde_json::{Value, json};
 
@@ -32,6 +33,7 @@ const BRICK_SIZE: f64 = 8.0;
 const BRICK_HEIGHT: f64 = 4.0;
 const CHAMFER_DISTANCE: f64 = 0.2;
 const MAX_PER_SIDE: u32 = 30;
+const REMEMBER_KEY_PREFIX: &str = "io.hackbricks.settings.";
 
 // The locker: a vertical peg, Ø 5.1 mm, tapering from 1.8 mm wide at the bottom to 2.9 mm at the
 // top; `length` units of 4 mm less the 1.8 mm base give its height. The strong version is wider
@@ -47,6 +49,20 @@ const LOCKER_CUT_WIDTH: f64 = 12.0;
 const LOCKER_CUT_Z_PAD: f64 = 2.0;
 const LOCKER_NOTCH: f64 = 1.5;
 const LOCKER_NOTCH_DEPTH: f64 = 0.6;
+
+// The breakout-board mount ("Brick mount"): a row of bricks along Y under the board, a solid
+// flange along one long side, and a clamp at each end made of a small block and two thin
+// triangular lips that leave a horizontal slot for the board. The two tab positions are computed
+// from the board size: `x_shift` moves them along Y, `y_shift` along X.
+const MOUNT_MARGIN: f64 = 0.4;
+const MOUNT_CORNER: f64 = 3.6;
+const MOUNT_GUARD: f64 = 2.0; // at least 1 mm each end
+const MOUNT_LIP: f64 = 0.8;
+const MOUNT_TICK_PITCH: f64 = 1.0;
+const MOUNT_TICK_WIDTH_OFFSET: f64 = 2.0;
+const MOUNT_TICK_WIDTH: f64 = 0.4;
+const MOUNT_TICK_DEPTH: f64 = 0.4;
+const MOUNT_TICK_HEIGHT: f64 = 2.4;
 
 // The clips: three coaxial frusta along X, clipped to a thickness in Z, with a trapezoidal slot
 // through Z that is narrow at the closed (-X) end and wider at the open (+X) end.
@@ -133,13 +149,101 @@ enum Top {
 impl Guest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
         let params: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
-        match entry.as_str() {
+        let result = match entry.as_str() {
             "part" => make_part(&params),
-            "clip" => make_clip(&params),
-            "screw" => make_screw(&params),
+            "attach" => make_attach(&params),
             _ => Err(invalid("entry", format!("no entry `{entry}`"))),
+        }?;
+        if params
+            .get("remember")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+            && !is_preview()
+        {
+            save_remembered(&entry, &params)?;
+        }
+        Ok(result)
+    }
+}
+
+impl DialogGuest for Plugin {
+    fn update_fields(entry: String, values: String) -> Result<String, PluginError> {
+        let values: Value = serde_json::from_str(&values).map_err(|e| invalid("values", e))?;
+        if !flag(&values, "remember", false) {
+            return Ok("{}".to_string());
+        }
+        let Some(key) = settings_key(&entry, &values) else {
+            return Ok("{}".to_string());
+        };
+        let metadata = reply(
+            "document.inspect",
+            json!({
+                "bodies": false,
+                "measure": false,
+                "timeline": false,
+            }),
+        )?;
+        let Some(stored) = metadata.get("metadata").and_then(|value| value.get(&key)) else {
+            return Ok("{}".to_string());
+        };
+        if !stored.is_object() {
+            return Ok("{}".to_string());
+        }
+        Ok(stored.to_string())
+    }
+}
+
+fn settings_key(entry: &str, params: &Value) -> Option<String> {
+    let kind = match entry {
+        "part" => params.get("family").and_then(Value::as_str).unwrap_or("C"),
+        "attach" => params
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or("screw_easy"),
+        _ => return None,
+    };
+    Some(format!("{REMEMBER_KEY_PREFIX}{entry}.{kind}"))
+}
+
+fn remembered_params(entry: &str, params: &Value) -> Value {
+    let fields: &[&str] = match entry {
+        "part" => match params.get("family").and_then(Value::as_str).unwrap_or("C") {
+            "C" | "L" => &["length", "width", "height", "place_beside"],
+            "LF" => &["length", "width", "place_beside"],
+            "S" | "U" => &["length", "width", "depth", "height", "place_beside"],
+            "T" => &["length", "place_beside"],
+            "TC" => &["length", "width", "place_beside"],
+            "M" => &["board_length", "board_width", "place_beside"],
+            _ => &[],
+        },
+        "attach" => match params
+            .get("type")
+            .and_then(Value::as_str)
+            .unwrap_or("screw_easy")
+        {
+            "nut_easy" | "nut_hex" => &["height", "strong", "place_beside"],
+            "locker" => &["length", "strong", "place_beside"],
+            _ => &["length", "place_beside"],
+        },
+        _ => &[],
+    };
+    let mut result = serde_json::Map::new();
+    for field in fields {
+        if let Some(value) = params.get(*field) {
+            result.insert((*field).to_string(), value.clone());
         }
     }
+    Value::Object(result)
+}
+
+fn save_remembered(entry: &str, params: &Value) -> Result<(), PluginError> {
+    let Some(key) = settings_key(entry, params) else {
+        return Ok(());
+    };
+    run(
+        "document.metadata.set",
+        json!({"key": key, "value": remembered_params(entry, params)}),
+    )
 }
 
 /// The `part` entry: a HackBrick part from its `family`.
@@ -201,8 +305,269 @@ fn make_part(params: &Value) -> Result<String, PluginError> {
             let w = count(params, "width", 3)?;
             make_twist_corner("TC", l, w, place)
         }
+        "M" => make_mount(params),
         _ => Err(invalid("family", format!("no family `{family}`"))),
     }
+}
+
+/// The M family: a Brick mount for a breakout board, from the board's length and width.
+fn make_mount(params: &Value) -> Result<String, PluginError> {
+    let place = flag(params, "place_beside", true);
+    let board_length = number(params, "board_length", 27.0, 8.0, 240.0)?;
+    let board_width = number(params, "board_width", 27.5, 5.0, 200.0)?;
+
+    let holes = ((board_length + MOUNT_MARGIN + MOUNT_GUARD) / BRICK_SIZE).ceil() as u32;
+    let row_len = holes as f64 * BRICK_SIZE;
+    let x_shift = ((row_len - (board_length + MOUNT_MARGIN)) / 2.0).round();
+    let y_shift = (((board_width + MOUNT_MARGIN) / BRICK_SIZE).ceil() * BRICK_SIZE
+        - (board_width + MOUNT_MARGIN))
+        / 2.0;
+    let y_shift = y_shift.round();
+
+    let dims = format!("{}x{}", millimetres(board_length), millimetres(board_width));
+    let body = unique_body_name("Brick mount", &dims)?;
+    let preview = is_preview();
+
+    // The row of standard bricks, holes up, along Y.
+    brick_up(
+        &body,
+        [BRICK_SIZE / 2.0, BRICK_SIZE / 2.0, BRICK_HEIGHT / 2.0],
+        preview,
+    )?;
+    pattern(&body, &[Repeat::bricks(Y, holes)])?;
+
+    let mut tools: Vec<String> = Vec::new();
+
+    // The solid flange along the -X side.
+    if y_shift > 0.0 {
+        let flange = format!("{body}__flange");
+        run(
+            "solid.box",
+            json!({
+                "length": y_shift,
+                "width": row_len,
+                "height": BRICK_HEIGHT,
+                "center": [-y_shift / 2.0, row_len / 2.0, BRICK_HEIGHT / 2.0],
+                "body_name": flange,
+            }),
+        )?;
+        tools.push(flange);
+    }
+
+    // The clamp block at each end, from the row end inwards along Y.
+    if x_shift > 0.0 {
+        for (suffix, y_center) in [
+            ("__block_start", x_shift / 2.0),
+            ("__block_end", row_len - x_shift / 2.0),
+        ] {
+            let block = format!("{body}{suffix}");
+            run(
+                "solid.box",
+                json!({
+                    "length": MOUNT_CORNER,
+                    "width": x_shift,
+                    "height": BRICK_HEIGHT,
+                    "center": [
+                        -y_shift - MOUNT_CORNER / 2.0,
+                        y_center,
+                        BRICK_HEIGHT / 2.0,
+                    ],
+                    "body_name": block,
+                }),
+            )?;
+            tools.push(block);
+        }
+    }
+
+    // Two triangular lips at each end: a thinner slab at the bottom and at the top, leaving the
+    // 2.4 mm board slot between them. The triangle has its right angle at the clamp's inner
+    // corner, with legs towards -X and ±Y.
+    let mut lips: Vec<String> = Vec::new();
+    for (end, suffix) in [("start", "__lip_start"), ("end", "__lip_end")] {
+        let (angle, right_y) = if end == "start" {
+            ("90 deg", x_shift)
+        } else {
+            ("180 deg", row_len - x_shift)
+        };
+        for (layer, z_base) in [("bottom", 0.0_f64), ("top", BRICK_HEIGHT - MOUNT_LIP)] {
+            let lip = format!("{body}{suffix}_{layer}");
+            run(
+                "solid.wedge",
+                json!({
+                    "length": MOUNT_CORNER,
+                    "width": MOUNT_CORNER,
+                    "height": MOUNT_LIP,
+                    "top_x_min": 0.0,
+                    "top_x_max": 0.0,
+                    "top_z_min": 0.0,
+                    "top_z_max": MOUNT_LIP,
+                    "body_name": lip,
+                }),
+            )?;
+            run(
+                "solid.move",
+                json!({
+                    "bodies": [lip],
+                    "axis": Z,
+                    "angle": angle,
+                    "origin": [0.0, 0.0, 0.0],
+                }),
+            )?;
+            run(
+                "solid.move",
+                json!({
+                    "bodies": [lip],
+                    "translate": [-y_shift, right_y, z_base],
+                }),
+            )?;
+            lips.push(lip);
+        }
+    }
+    tools.extend(lips);
+
+    let tool_refs: Vec<&str> = tools.iter().map(String::as_str).collect();
+    if !tool_refs.is_empty() {
+        join(&body, &tool_refs)?;
+    }
+
+    if !preview {
+        graduations(&body, row_len, x_shift, y_shift)?;
+    }
+
+    // Centre the part in X; `into_component` sets its front edge on Y=0 and its bottom on Z=0.
+    let x_min = -y_shift - MOUNT_CORNER;
+    let centre_x = (x_min + BRICK_SIZE) / 2.0;
+    run(
+        "solid.move",
+        json!({"bodies": [body], "translate": [-centre_x, 0.0, 0.0]}),
+    )?;
+
+    let offset = into_component(
+        &body,
+        Settle {
+            place,
+            align_y: true,
+            ground_z: true,
+            axis: StepAxis::X,
+        },
+    )?;
+    Ok(json!({
+        "family": "M",
+        "type": "breakout",
+        "board": [board_length, board_width],
+        "holes": holes,
+        "tabs": [x_shift, y_shift],
+        "body": body,
+        "component": body,
+        "offset": offset,
+    })
+    .to_string())
+}
+
+/// Cuts the 1 mm graduation grooves on the mount's four sides: along the two long sides (X
+/// faces) and the two ends (Y faces). The grooves are identical, 0.4 mm wide and deep and
+/// 2.4 mm tall, centred in the brick's 4 mm.
+fn graduations(body: &str, row_len: f64, x_shift: f64, y_shift: f64) -> Result<(), PluginError> {
+    let height = BRICK_HEIGHT;
+    let depth = 2.0 * MOUNT_TICK_DEPTH;
+    // The grooves mark the two tab offsets: `x_shift` grooves on the long sides, starting 1 mm
+    // from each end, and `y_shift` grooves on the ends, starting 2 mm from the outer edge.
+    let side_count = x_shift.round() as u32;
+    let end_count = y_shift.round() as u32;
+    let x_min = -y_shift - MOUNT_CORNER;
+
+    if side_count > 0 {
+        let start_y = MOUNT_TICK_PITCH;
+        let far_y = row_len - side_count as f64;
+        for (face, x) in [("plus", BRICK_SIZE), ("minus", x_min)] {
+            for (end, first_y) in [("start", start_y), ("end", far_y)] {
+                let cutters = tick_cutters(
+                    body,
+                    &format!("__tick_side_{face}_{end}"),
+                    [x, first_y, height / 2.0],
+                    [depth, MOUNT_TICK_WIDTH, MOUNT_TICK_HEIGHT],
+                    Y,
+                    side_count,
+                )?;
+                cut(body, &cutters)?;
+            }
+        }
+    }
+
+    if end_count > 0 {
+        let first_x = x_min + MOUNT_TICK_WIDTH_OFFSET;
+        for (end, y) in [("front", 0.0), ("back", row_len)] {
+            let cutters = tick_cutters(
+                body,
+                &format!("__tick_end_{end}"),
+                [first_x, y, height / 2.0],
+                [MOUNT_TICK_WIDTH, depth, MOUNT_TICK_HEIGHT],
+                X,
+                end_count,
+            )?;
+            cut(body, &cutters)?;
+        }
+    }
+
+    Ok(())
+}
+
+/// Creates one graduation cutter centred at `first` and patterns it `count` times along `dir`.
+fn tick_cutters(
+    body: &str,
+    suffix: &str,
+    first: [f64; 3],
+    size: [f64; 3],
+    dir: [f64; 3],
+    count: u32,
+) -> Result<Vec<String>, PluginError> {
+    let cutter = format!("{body}{suffix}");
+    run(
+        "solid.box",
+        json!({
+            "length": size[0],
+            "width": size[1],
+            "height": size[2],
+            "center": first,
+            "body_name": cutter,
+        }),
+    )?;
+    let mut names = vec![cutter.clone()];
+    if count > 1 {
+        let result = reply(
+            "solid.pattern.rectangular",
+            json!({
+                "bodies": [cutter],
+                "join": false,
+                "dir1": dir,
+                "count1": count,
+                "spacing1": MOUNT_TICK_PITCH,
+                "body_name_template": format!("{cutter}_{{i}}"),
+            }),
+        )?;
+        if let Some(list) = result.get("created_bodies").and_then(Value::as_array) {
+            for name in list.iter().filter_map(Value::as_str) {
+                names.push(name.to_string());
+            }
+        }
+    }
+    Ok(names)
+}
+
+/// Cuts every cutter in `tools` out of `body`, in one boolean.
+fn cut(body: &str, tools: &[String]) -> Result<(), PluginError> {
+    if tools.is_empty() {
+        return Ok(());
+    }
+    run(
+        "solid.combine",
+        json!({
+            "target": body,
+            "tools": tools,
+            "operation": "cut",
+            "keep_tools": false,
+        }),
+    )
 }
 
 // --- Command helpers ----------------------------------------------------------------------
@@ -756,27 +1121,37 @@ fn make_twist_corner(
     finish(family, vec![length, width], bricks, preview, &body, place)
 }
 
-// --- Clips ---------------------------------------------------------------------------------
+// --- Attach --------------------------------------------------------------------------------
 //
-// The `clip` entry holds the pieces that lock HackBricks to one another: the clip (clip-x) and
-// the locker that goes into its trapezoidal slot. The narrow-slot clip-a and the M4 clip join
-// them later.
+// The `attach` entry holds the fasteners (screws and nuts) and the pieces that lock HackBricks
+// together (clips and lockers), picked from `type`. Screws get a modelled trapezoidal thread down
+// the rod; nuts get the same thread inside their hole, so a screw and a nut mate.
 
-/// The `clip` entry: picks the piece from its `type`.
-fn make_clip(params: &Value) -> Result<String, PluginError> {
+/// The `attach` entry: picks the screw, nut, clip or locker from its `type`.
+fn make_attach(params: &Value) -> Result<String, PluginError> {
     let place = flag(params, "place_beside", true);
     let kind = params
         .get("type")
         .and_then(Value::as_str)
-        .unwrap_or("clip_a")
+        .unwrap_or("screw_easy")
         .to_ascii_lowercase();
     match kind.as_str() {
-        "clip" => make_clip_piece(
-            count_range(params, "length", 3, 2, 8)?,
-            &CLIP_X,
-            "Clip",
-            "clip",
-            false,
+        "screw_easy" => {
+            make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_easy", place)
+        }
+        "screw_slot" => {
+            make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_slot", place)
+        }
+        "nut_easy" => make_nut(
+            "nut_easy",
+            flag(params, "strong", false),
+            count_range(params, "height", 1, 1, 5)?,
+            place,
+        ),
+        "nut_hex" => make_nut(
+            "nut_hex",
+            flag(params, "strong", false),
+            count_range(params, "height", 1, 1, 5)?,
             place,
         ),
         "clip_a" => make_clip_piece(
@@ -787,6 +1162,18 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
             false,
             place,
         ),
+        "clip" => make_clip_piece(
+            count_range(params, "length", 3, 2, 8)?,
+            &CLIP_X,
+            "Clip",
+            "clip",
+            false,
+            place,
+        ),
+        "locker" => {
+            let length = count_range(params, "length", 3, 2, 8)?;
+            make_locker(length, flag(params, "strong", false), place)
+        }
         "clip_m4" => make_clip_piece(
             count_range(params, "length", 3, 2, 8)?,
             &CLIP_A,
@@ -795,11 +1182,7 @@ fn make_clip(params: &Value) -> Result<String, PluginError> {
             true,
             place,
         ),
-        "locker" => {
-            let length = count_range(params, "length", 3, 2, 8)?;
-            make_locker(length, flag(params, "strong", false), place)
-        }
-        _ => Err(invalid("type", format!("no clip type `{kind}`"))),
+        _ => Err(invalid("type", format!("no attach type `{kind}`"))),
     }
 }
 
@@ -1126,30 +1509,9 @@ fn cone(
 
 // --- Screws and nuts -----------------------------------------------------------------------
 //
-// The `screw` entry holds the fasteners: a slotted countersunk screw, an easy-head screw, a hex
+// Fasteners built for the `attach` entry: a slotted countersunk screw, an easy-head screw, a hex
 // nut and an easy-head nut. Screws get a modelled trapezoidal thread down the rod; nuts get the
 // same thread inside their hole, so a screw and a nut mate.
-
-/// The `screw` entry: picks the piece from its `type`.
-fn make_screw(params: &Value) -> Result<String, PluginError> {
-    let place = flag(params, "place_beside", true);
-    let kind = params
-        .get("type")
-        .and_then(Value::as_str)
-        .unwrap_or("screw_easy")
-        .to_ascii_lowercase();
-    match kind.as_str() {
-        "screw_slot" => {
-            make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_slot", place)
-        }
-        "screw_easy" => {
-            make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_easy", place)
-        }
-        "nut_hex" => make_nut("nut_hex", flag(params, "strong", false), place),
-        "nut_easy" => make_nut("nut_easy", flag(params, "strong", false), place),
-        _ => Err(invalid("type", format!("no screw type `{kind}`"))),
-    }
-}
 
 /// Builds a screw: a threaded rod of `4 × length + 3` mm with a head at the bottom (a countersunk
 /// slotted head or an easy-head knob), centred on the origin in its own component.
@@ -1288,16 +1650,20 @@ fn make_screw_part(length: u32, kind: &str, place: bool) -> Result<String, Plugi
     .to_string())
 }
 
-/// Builds a nut: a hex block across flats 8 or an easy-head knob, both 4 mm tall and centred on
-/// the origin, with a threaded hole. Placed in its own component.
-fn make_nut(kind: &str, strong: bool, place: bool) -> Result<String, PluginError> {
+/// Builds a nut: a hex block across flats 8 or an easy-head knob, `height` steps of 4 mm tall
+/// (4, 8, 12, 16 or 20 mm) and centred on the origin, with a threaded hole. Placed in its own
+/// component.
+fn make_nut(kind: &str, strong: bool, height: u32, place: bool) -> Result<String, PluginError> {
     let base = if kind == "nut_hex" { "hex" } else { "easy" };
-    let dims = if strong {
-        format!("{base} strong")
-    } else {
-        base.to_string()
-    };
+    let mut dims = base.to_string();
+    if strong {
+        dims.push_str(" strong");
+    }
+    if height > 1 {
+        dims.push_str(&format!(" h{height}"));
+    }
     let body = unique_body_name("Nut", &dims)?;
+    let tall = NUT_HEIGHT * height as f64;
 
     if kind == "nut_hex" {
         // A cylinder knocked down to a hexagon by three bands of width 8, 60° apart.
@@ -1305,8 +1671,8 @@ fn make_nut(kind: &str, strong: bool, place: bool) -> Result<String, PluginError
             "solid.cylinder",
             json!({
                 "radius": HEX_STOCK_RADIUS,
-                "height": NUT_HEIGHT,
-                "base": [0.0, 0.0, -NUT_HEIGHT / 2.0],
+                "height": tall,
+                "base": [0.0, 0.0, -tall / 2.0],
                 "axis": "Z",
                 "body_name": body,
             }),
@@ -1318,7 +1684,7 @@ fn make_nut(kind: &str, strong: bool, place: bool) -> Result<String, PluginError
                 json!({
                     "length": 20.0,
                     "width": HEX_ACROSS_FLATS,
-                    "height": NUT_HEIGHT,
+                    "height": tall,
                     "center": [0.0, 0.0, 0.0],
                     "body_name": band,
                 }),
@@ -1345,7 +1711,7 @@ fn make_nut(kind: &str, strong: bool, place: bool) -> Result<String, PluginError
             )?;
         }
     } else {
-        easy_knob(&body, -NUT_HEIGHT / 2.0, NUT_HEIGHT)?;
+        easy_knob(&body, -tall / 2.0, tall)?;
     }
 
     // A through hole, then the thread cut into its wall.
@@ -1353,8 +1719,8 @@ fn make_nut(kind: &str, strong: bool, place: bool) -> Result<String, PluginError
         "solid.cylinder",
         json!({
             "radius": NUT_HOLE_RADIUS,
-            "height": NUT_HEIGHT + 2.0,
-            "base": [0.0, 0.0, -(NUT_HEIGHT + 2.0) / 2.0],
+            "height": tall + 2.0,
+            "base": [0.0, 0.0, -(tall + 2.0) / 2.0],
             "axis": "Z",
             "operation": "cut",
             "targets": [body],
@@ -1374,7 +1740,7 @@ fn make_nut(kind: &str, strong: bool, place: bool) -> Result<String, PluginError
             "radius": NUT_HOLE_RADIUS,
             "top_radius": NUT_HOLE_RADIUS + NUT_CHAMFER,
             "height": NUT_CHAMFER,
-            "base": [0.0, 0.0, NUT_HEIGHT / 2.0 - NUT_CHAMFER],
+            "base": [0.0, 0.0, tall / 2.0 - NUT_CHAMFER],
             "axis": "Z",
             "operation": "cut",
             "targets": [body],
@@ -1393,6 +1759,8 @@ fn make_nut(kind: &str, strong: bool, place: bool) -> Result<String, PluginError
     Ok(json!({
         "type": kind,
         "strong": strong,
+        "height": height,
+        "height_mm": tall,
         "body": body,
         "component": body,
         "offset": offset,
@@ -1842,6 +2210,42 @@ fn flag(params: &Value, field: &str, default: bool) -> bool {
         .get(field)
         .and_then(Value::as_bool)
         .unwrap_or(default)
+}
+
+/// A length in mm from `min` to `max`, or the default when the field is left out.
+fn number(
+    params: &Value,
+    field: &str,
+    default: f64,
+    min: f64,
+    max: f64,
+) -> Result<f64, PluginError> {
+    match params.get(field) {
+        None | Some(Value::Null) => Ok(default),
+        Some(value) => {
+            let number = value
+                .as_f64()
+                .ok_or_else(|| invalid(field, number_message(min, max)))?;
+            if !number.is_finite() || number < min || number > max {
+                return Err(invalid(field, number_message(min, max)));
+            }
+            Ok(number)
+        }
+    }
+}
+
+fn number_message(min: f64, max: f64) -> String {
+    format!("must be a number from {min} to {max}")
+}
+
+/// A length for a body name, without a trailing `.0`.
+fn millimetres(value: f64) -> String {
+    let rounded = (value * 1000.0).round() / 1000.0;
+    if rounded.fract() == 0.0 {
+        format!("{}", rounded as i64)
+    } else {
+        format!("{rounded}")
+    }
 }
 
 fn invalid(field: &str, reason: impl ToString) -> PluginError {

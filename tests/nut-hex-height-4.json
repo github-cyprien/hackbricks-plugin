@@ -1,0 +1,25 @@
+{
+  "entry": "attach",
+  "description": "Hex nut 4 height steps tall (16 mm).",
+  "params": {
+    "type": "nut_hex",
+    "height": 4
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "nut_hex",
+        "height": 4,
+        "height_mm": 16,
+        "body": "HackBrick Nut hex h4",
+        "component": "HackBrick Nut hex h4"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 589.3853087968741
+      }
+    }
+  }
+}

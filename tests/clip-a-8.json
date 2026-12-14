@@ -1,5 +1,5 @@
 {
-  "entry": "clip",
+  "entry": "attach",
   "description": "Clip A 8: the longest clip-a, 32 mm long, to exercise the narrow slot over the full length.",
   "params": {
     "type": "clip_a",

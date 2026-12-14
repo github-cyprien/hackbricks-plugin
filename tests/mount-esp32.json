@@ -1,0 +1,33 @@
+{
+  "entry": "part",
+  "description": "Mount for a 51.6 x 28.2 mm ESP32 board: 7 bricks, tabs at 2 mm, 56 x 13.6 mm.",
+  "params": {
+    "board_length": 51.6,
+    "board_width": 28.2,
+    "family": "M"
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "breakout",
+        "board": [
+          51.6,
+          28.2
+        ],
+        "holes": 7,
+        "tabs": [
+          2,
+          2
+        ],
+        "body": "HackBrick Brick mount 51.6x28.2",
+        "component": "HackBrick Brick mount 51.6x28.2"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 1506.8752062660114
+      }
+    }
+  }
+}

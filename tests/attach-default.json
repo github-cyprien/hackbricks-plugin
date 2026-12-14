@@ -1,0 +1,21 @@
+{
+  "entry": "attach",
+  "description": "The Attach button defaults to a length 3 easy-head screw (first in the Type list).",
+  "params": {},
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "screw_easy",
+        "length": 3,
+        "body": "HackBrick Screw easy 3",
+        "component": "HackBrick Screw easy 3"
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "total": {
+        "volume_mm3": 552.5562306488
+      }
+    }
+  }
+}
