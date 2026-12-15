@@ -1,10 +1,31 @@
-# HackBricks — plugin SolidCraft
+# HackBricks
 
-Plugin **commande** pour SolidCraft. Il ajoute un bouton **Bricks** et un bouton **Attach** dans
-l'onglet Model. En haut du formulaire Bricks, le champ **Famille** choisit la forme de la pièce ;
-les dimensions qui lui servent apparaissent en dessous. La famille **M (bricks mounts)** fabrique
-un support pour carte breakout à partir de sa longueur et de sa largeur. Le bouton **Attach**
-regroupe la visserie (vis et écrous) et les pièces d'attache (clips et lockers).
+HackBricks is a SolidCraft plugin for creating customizable parts compatible with the HackBricks
+building system. Create brick shapes, mounts for electronic boards, and small hardware directly in
+your SolidCraft document.
+
+![HackBricks parts created in SolidCraft](assets/screenshots/hackbricks-overview.png)
+
+## Features
+
+- **Brick parts:** Cube (C), flat L (LF), upright L (L), Twist (T), Twist Corner (TC), brick mount
+  (M), upright S, and upright U.
+- **Electronic board mounts:** Presets for popular boards, including the ESP32 DevKit, RC-522 RFID
+  reader, Arduino Nano, Raspberry Pi Pico, LOLIN D1 mini, NodeMCU ESP8266, and a single button.
+- **Hardware:** Create screws, nuts, clips, and lockers.
+- **Custom dimensions:** Adjust part sizes and settings in the plugin dialog.
+- **Remembered settings:** Reuse the last settings for each part family or hardware type.
+- **Convenient placement:** Place generated parts beside existing bodies or at the origin.
+
+Requires SolidCraft 0.60 or later.
+
+## Detailed documentation (French)
+
+Le plugin ajoute un bouton **Bricks** et un bouton **Attach** dans l'onglet Model. En haut du
+formulaire Bricks, le champ **Famille** choisit la forme de la pièce ; les dimensions qui lui
+servent apparaissent en dessous. La famille **M (bricks mounts)** fabrique un support pour carte
+breakout à partir de sa longueur et de sa largeur. Le bouton **Attach** regroupe la visserie (vis
+et écrous) et les pièces d'attache (clips et lockers).
 
 ## Familles
 
