@@ -148,22 +148,161 @@ enum Top {
 
 impl Guest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
-        let params: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
-        let result = match entry.as_str() {
+        let mut params: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
+        let (operation, fixed_value) =
+            route_entry(&entry).ok_or_else(|| invalid("entry", format!("no entry `{entry}`")))?;
+        if let Some(value) = fixed_value {
+            let field = if operation == "part" {
+                "family"
+            } else {
+                "type"
+            };
+            params[field] = Value::String(value.to_owned());
+        }
+        let result = match operation {
             "part" => make_part(&params),
             "attach" => make_attach(&params),
-            _ => Err(invalid("entry", format!("no entry `{entry}`"))),
+            "extensions" => {
+                if flag(&params, "update_now", false)? {
+                    update_plugin()
+                } else {
+                    Ok(json!({
+                        "status": "ready",
+                        "message": "Select Update now to check GitHub for a newer HackBricks release"
+                    }).to_string())
+                }
+            }
+            _ => unreachable!("route_entry only returns known operations"),
         }?;
-        if flag(&params, "remember", false)? && !is_preview()? {
-            save_remembered(&entry, &params)?;
+        if operation != "extensions" && flag(&params, "remember", false)? && !is_preview()? {
+            save_remembered(operation, &params)?;
         }
         Ok(result)
     }
 }
 
+fn route_entry(entry: &str) -> Option<(&'static str, Option<&'static str>)> {
+    let route = match entry {
+        "part" => ("part", None),
+        "attach" => ("attach", None),
+        "brick-c" => ("part", Some("C")),
+        "brick-lf" => ("part", Some("LF")),
+        "brick-l" => ("part", Some("L")),
+        "brick-t" => ("part", Some("T")),
+        "brick-tc" => ("part", Some("TC")),
+        "brick-m" => ("part", Some("M")),
+        "brick-s" => ("part", Some("S")),
+        "brick-u" => ("part", Some("U")),
+        "attach-screw-easy" => ("attach", Some("screw_easy")),
+        "attach-nut-easy" => ("attach", Some("nut_easy")),
+        "attach-screw-slot" => ("attach", Some("screw_slot")),
+        "attach-nut-hex" => ("attach", Some("nut_hex")),
+        "attach-clip-a" => ("attach", Some("clip_a")),
+        "attach-clip" => ("attach", Some("clip")),
+        "attach-locker" => ("attach", Some("locker")),
+        "attach-clip-m4" => ("attach", Some("clip_m4")),
+        "extensions" => ("extensions", None),
+        _ => return None,
+    };
+    Some(route)
+}
+
+/// Checks the latest GitHub release and replaces this plugin in place when it is newer.
+fn update_plugin() -> Result<String, PluginError> {
+    const REPOSITORY: &str = "github-cyprien/hackbricks-plugin";
+
+    let installed = reply("plugin.list", json!({}))?;
+    let current_version = installed
+        .get("plugins")
+        .and_then(Value::as_array)
+        .and_then(|plugins| {
+            plugins.iter().find_map(|plugin| {
+                (plugin.pointer("/manifest/id").and_then(Value::as_str) == Some("hackbricks"))
+                    .then(|| plugin.pointer("/manifest/version").and_then(Value::as_str))
+                    .flatten()
+            })
+        })
+        .ok_or_else(|| invalid("plugin.list", "HackBricks is not installed"))?;
+
+    let review = reply(
+        "plugin.install",
+        json!({"url": REPOSITORY, "dry_run": true}),
+    )?;
+    if review.get("id").and_then(Value::as_str) != Some("hackbricks") {
+        return Err(invalid(
+            "plugin.install",
+            "GitHub returned a different plugin",
+        ));
+    }
+    let latest_version = review
+        .get("version")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("plugin.install", "release has no version"))?;
+
+    let version_order = compare_versions(latest_version, current_version)
+        .ok_or_else(|| invalid("version", "could not compare plugin versions"))?;
+    if version_order != std::cmp::Ordering::Greater {
+        return Ok(json!({
+            "status": "current",
+            "version": current_version,
+            "message": format!("HackBricks {current_version} is already up to date")
+        })
+        .to_string());
+    }
+
+    let approval = review
+        .get("approval")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("plugin.install", "dry run returned no approval hash"))?;
+    let archive = review
+        .get("archive")
+        .and_then(Value::as_str)
+        .ok_or_else(|| invalid("plugin.install", "dry run returned no archive hash"))?;
+    let result = reply(
+        "plugin.install",
+        json!({
+            "url": REPOSITORY,
+            "approval": approval,
+            "archive": archive,
+            "replace": true,
+            "approve": {"command_groups": ["plugin"]}
+        }),
+    )?;
+    Ok(json!({
+        "status": "updated",
+        "from": current_version,
+        "to": latest_version,
+        "installed": result.get("installed").and_then(Value::as_bool).unwrap_or(false),
+        "message": format!("HackBricks updated from {current_version} to {latest_version}")
+    })
+    .to_string())
+}
+
+fn compare_versions(left: &str, right: &str) -> Option<std::cmp::Ordering> {
+    let parse = |version: &str| {
+        version
+            .split('.')
+            .map(str::parse::<u64>)
+            .collect::<Result<Vec<_>, _>>()
+            .ok()
+    };
+    let mut left = parse(left)?;
+    let mut right = parse(right)?;
+    let width = left.len().max(right.len());
+    left.resize(width, 0);
+    right.resize(width, 0);
+    Some(left.cmp(&right))
+}
+
 impl DialogGuest for Plugin {
     fn update_fields(entry: String, values: String) -> Result<String, PluginError> {
-        let values: Value = serde_json::from_str(&values).map_err(|e| invalid("values", e))?;
+        let (entry, fixed_value) =
+            route_entry(&entry).ok_or_else(|| invalid("entry", format!("no entry `{entry}`")))?;
+        let mut values: Value = serde_json::from_str(&values).map_err(|e| invalid("values", e))?;
+        if let Some(value) = fixed_value {
+            let field = if entry == "part" { "family" } else { "type" };
+            values[field] = Value::String(value.to_owned());
+        }
         let swap_mount_dimensions = entry == "part"
             && values.get("family").and_then(Value::as_str) == Some("M")
             && flag(&values, "swap_dimensions", false)?;
@@ -212,10 +351,10 @@ impl DialogGuest for Plugin {
         )?;
         let metadata = metadata.get("metadata").unwrap_or(&Value::Null);
         let mut values = values;
-        let initial = initial_dialog_values(&entry, &values);
+        let initial = fixed_value.is_none() && initial_dialog_values(entry, &values);
         if initial {
             if let (Some(last_key), Some(field)) = (
-                last_settings_key(&entry),
+                last_settings_key(entry),
                 if entry == "part" {
                     Some("family")
                 } else {
@@ -231,7 +370,7 @@ impl DialogGuest for Plugin {
                 }
             }
         }
-        let Some(key) = settings_key(&entry, &values) else {
+        let Some(key) = settings_key(entry, &values) else {
             return Ok(Value::Object(patch).to_string());
         };
         let Some(stored) = metadata.get(&key) else {

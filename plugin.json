@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.7.6",
+  "version": "0.7.11",
   "description": "Adds HackBricks parts and mounts (family C, LF, L, T, TC, M, S, U) from Bricks, and fasteners and clips from Attach (screws, nuts, clips, lockers). Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -33,16 +33,939 @@
       "sketch.create",
       "sketch.text",
       "sketch.finish",
-      "solid.extrude"
+      "solid.extrude",
+      "plugin.list",
+      "plugin.install"
     ],
     "entries": [
+      {
+        "name": "brick-c",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "C (Cube)",
+          "x-solidcraft-icon": "assets/icons/entries/brick-c.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last part from this family saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length (Y)",
+              "description": "Bricks along Y.",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "width": {
+              "type": "integer",
+              "title": "Width (X)",
+              "description": "Bricks along X (the X arm for TC).",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "height": {
+              "type": "integer",
+              "title": "Height (Z)",
+              "description": "Brick layers along Z.",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "C (Cube)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "C (Cube)"
+          }
+        ]
+      },
+      {
+        "name": "brick-lf",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "LF (Flat L)",
+          "x-solidcraft-icon": "assets/icons/entries/brick-lf.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last part from this family saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length (Y)",
+              "description": "Bricks along Y.",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "width": {
+              "type": "integer",
+              "title": "Width (X)",
+              "description": "Bricks along X (the X arm for TC).",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "LF (Flat L)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "LF (Flat L)"
+          }
+        ]
+      },
+      {
+        "name": "brick-l",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "L (Upright L)",
+          "x-solidcraft-icon": "assets/icons/entries/brick-l.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last part from this family saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length (Y)",
+              "description": "Bricks along Y.",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "width": {
+              "type": "integer",
+              "title": "Width (X)",
+              "description": "Bricks along X (the X arm for TC).",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "height": {
+              "type": "integer",
+              "title": "Height (Z)",
+              "description": "Brick layers along Z.",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "L (Upright L)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "L (Upright L)"
+          }
+        ]
+      },
+      {
+        "name": "brick-t",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "T (Twist)",
+          "x-solidcraft-icon": "assets/icons/entries/brick-t.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last part from this family saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length (Y)",
+              "description": "Bricks along Y.",
+              "default": 5,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "T (Twist)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "T (Twist)"
+          }
+        ]
+      },
+      {
+        "name": "brick-tc",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "TC (Twist corner)",
+          "x-solidcraft-icon": "assets/icons/entries/brick-tc.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last part from this family saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length (Y)",
+              "description": "Bricks along Y.",
+              "default": 5,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "width": {
+              "type": "integer",
+              "title": "Width (X)",
+              "description": "Bricks along X (the X arm for TC).",
+              "default": 3,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "TC (Twist corner)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "TC (Twist corner)"
+          }
+        ]
+      },
+      {
+        "name": "brick-m",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "M (Brick mount)",
+          "x-solidcraft-icon": "assets/icons/entries/brick-m.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last part from this family saved in this design. Turn off to use the values below."
+            },
+            "mount_preset": {
+              "type": "string",
+              "title": "Board preset",
+              "default": "",
+              "description": "Fills length and width with the selected board dimensions, then returns to None so you can edit them.",
+              "oneOf": [
+                {
+                  "const": "",
+                  "title": "None"
+                },
+                {
+                  "const": "esp32_devkit_v1_30",
+                  "title": "ESP32 DevKit V1 (30-pin)"
+                },
+                {
+                  "const": "rc522",
+                  "title": "RC-522 RFID reader"
+                },
+                {
+                  "const": "arduino_nano_classic",
+                  "title": "Classic Arduino Nano"
+                },
+                {
+                  "const": "raspberry_pi_pico",
+                  "title": "Raspberry Pi Pico"
+                },
+                {
+                  "const": "lolin_d1_mini_v4",
+                  "title": "LOLIN D1 mini V4"
+                },
+                {
+                  "const": "nodemcu_esp8266_v1",
+                  "title": "NodeMCU ESP8266 V1.0"
+                },
+                {
+                  "const": "one_button",
+                  "title": "Single button"
+                }
+              ]
+            },
+            "board_length": {
+              "type": "number",
+              "title": "Board length",
+              "description": "Electronic board length along the brick row (Y).",
+              "default": 27,
+              "minimum": 8,
+              "maximum": 240,
+              "unit": "mm"
+            },
+            "board_width": {
+              "type": "number",
+              "title": "Board width",
+              "description": "Electronic board width (X). The two clips are positioned from these measurements.",
+              "default": 27.5,
+              "minimum": 5,
+              "maximum": 200,
+              "unit": "mm"
+            },
+            "swap_dimensions": {
+              "type": "boolean",
+              "title": "Swap length and width",
+              "description": "Swap the two board dimensions once.",
+              "default": false
+            },
+            "show_board": {
+              "type": "boolean",
+              "title": "Show board in green",
+              "description": "Adds a 1.6 mm thick board using the dimensions above.",
+              "default": false
+            },
+            "board_text": {
+              "type": "string",
+              "title": "Board text",
+              "description": "Engraves centered text 1 mm deep in the displayed board. Only used when Show board in green is enabled.",
+              "default": "",
+              "maxLength": 40
+            },
+            "opposite_mount": {
+              "type": "boolean",
+              "title": "Add opposite mount",
+              "description": "Creates a copy of the mount, rotated 180° and moved to the other side of the board. Spacing follows the 8 mm brick grid.",
+              "default": false
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "M (Brick mount)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "M (Brick mount)"
+          }
+        ]
+      },
+      {
+        "name": "brick-s",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "S (Upright S)",
+          "x-solidcraft-icon": "assets/icons/entries/brick-s.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last part from this family saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length (Y)",
+              "description": "Bricks along Y.",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "width": {
+              "type": "integer",
+              "title": "Width (X)",
+              "description": "Bricks along X (the X arm for TC).",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "depth": {
+              "type": "integer",
+              "title": "Depth",
+              "description": "Bricks in the return arm (S, U).",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "height": {
+              "type": "integer",
+              "title": "Height (Z)",
+              "description": "Brick layers along Z.",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "S (Upright S)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "S (Upright S)"
+          }
+        ]
+      },
+      {
+        "name": "brick-u",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "U (Upright U)",
+          "x-solidcraft-icon": "assets/icons/entries/brick-u.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last part from this family saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length (Y)",
+              "description": "Bricks along Y.",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "width": {
+              "type": "integer",
+              "title": "Width (X)",
+              "description": "Bricks along X (the X arm for TC).",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "depth": {
+              "type": "integer",
+              "title": "Depth",
+              "description": "Bricks in the return arm (S, U).",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "height": {
+              "type": "integer",
+              "title": "Height (Z)",
+              "description": "Brick layers along Z.",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "U (Upright U)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "U (Upright U)"
+          }
+        ]
+      },
+      {
+        "name": "attach-screw-easy",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "Easy-head screw",
+          "x-solidcraft-icon": "assets/icons/entries/attach-screw-easy.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last tool of this type saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length",
+              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "default": 3,
+              "minimum": 2,
+              "maximum": 8
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Easy-head screw"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Easy-head screw"
+          }
+        ]
+      },
+      {
+        "name": "attach-nut-easy",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "Easy-head nut",
+          "x-solidcraft-icon": "assets/icons/entries/attach-nut-easy.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last tool of this type saved in this design. Turn off to use the values below."
+            },
+            "height": {
+              "type": "integer",
+              "title": "Height (4 mm steps)",
+              "description": "Nut height in 4 mm steps: 1 to 5, or 4, 8, 12, 16 or 20 mm.",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 5
+            },
+            "strong": {
+              "type": "boolean",
+              "title": "Reinforced",
+              "description": "Nuts: tighter thread (0.15 mm clearance). Locker: wider (2.0 mm at the bottom, 3.0 mm at the top) with a 1.5 × 1.5 × 0.6 mm notch in the top. Off: 0.25 mm thread clearance or standard locker.",
+              "default": false
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Easy-head nut"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Easy-head nut"
+          }
+        ]
+      },
+      {
+        "name": "attach-screw-slot",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "Slotted countersunk screw",
+          "x-solidcraft-icon": "assets/icons/entries/attach-screw-slot.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last tool of this type saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length",
+              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "default": 3,
+              "minimum": 2,
+              "maximum": 8
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Slotted countersunk screw"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Slotted countersunk screw"
+          }
+        ]
+      },
+      {
+        "name": "attach-nut-hex",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "Hex nut",
+          "x-solidcraft-icon": "assets/icons/entries/attach-nut-hex.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last tool of this type saved in this design. Turn off to use the values below."
+            },
+            "height": {
+              "type": "integer",
+              "title": "Height (4 mm steps)",
+              "description": "Nut height in 4 mm steps: 1 to 5, or 4, 8, 12, 16 or 20 mm.",
+              "default": 1,
+              "minimum": 1,
+              "maximum": 5
+            },
+            "strong": {
+              "type": "boolean",
+              "title": "Reinforced",
+              "description": "Nuts: tighter thread (0.15 mm clearance). Locker: wider (2.0 mm at the bottom, 3.0 mm at the top) with a 1.5 × 1.5 × 0.6 mm notch in the top. Off: 0.25 mm thread clearance or standard locker.",
+              "default": false
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Hex nut"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Hex nut"
+          }
+        ]
+      },
+      {
+        "name": "attach-clip-a",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "Clip A (narrow slot)",
+          "x-solidcraft-icon": "assets/icons/entries/attach-clip-a.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last tool of this type saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length",
+              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "default": 3,
+              "minimum": 2,
+              "maximum": 8
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Clip A (narrow slot)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Clip A (narrow slot)"
+          }
+        ]
+      },
+      {
+        "name": "attach-clip",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "Clip",
+          "x-solidcraft-icon": "assets/icons/entries/attach-clip.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last tool of this type saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length",
+              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "default": 3,
+              "minimum": 2,
+              "maximum": 8
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Clip"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Clip"
+          }
+        ]
+      },
+      {
+        "name": "attach-locker",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "Locker (peg)",
+          "x-solidcraft-icon": "assets/icons/entries/attach-locker.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last tool of this type saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length",
+              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "default": 3,
+              "minimum": 2,
+              "maximum": 8
+            },
+            "strong": {
+              "type": "boolean",
+              "title": "Reinforced",
+              "description": "Nuts: tighter thread (0.15 mm clearance). Locker: wider (2.0 mm at the bottom, 3.0 mm at the top) with a 1.5 × 1.5 × 0.6 mm notch in the top. Off: 0.25 mm thread clearance or standard locker.",
+              "default": false
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Locker (peg)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Locker (peg)"
+          }
+        ]
+      },
+      {
+        "name": "attach-clip-m4",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "M4 clip (screw hole)",
+          "x-solidcraft-icon": "assets/icons/entries/attach-clip-m4.svg",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last tool of this type saved in this design. Turn off to use the values below."
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length",
+              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "default": 3,
+              "minimum": 2,
+              "maximum": 8
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "M4 clip (screw hole)"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "M4 clip (screw hole)"
+          }
+        ]
+      },
+      {
+        "name": "extensions",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Extensions",
+          "x-solidcraft-icon": "assets/icons/puzzle.svg",
+          "properties": {
+            "update_now": {
+              "type": "boolean",
+              "title": "Check for and install the latest release",
+              "description": "Downloads the latest HackBricks release from the configured GitHub repository and replaces this plugin in place.",
+              "default": false
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Ext"
+          },
+          {
+            "kind": "menu",
+            "name": "Ext"
+          }
+        ]
+      },
       {
         "name": "part",
         "effect": "edit",
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.7.6",
+          "title": "Legacy Bricks command",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -313,17 +1236,8 @@
             }
           }
         },
-        "slots": [
-          {
-            "kind": "ribbon",
-            "name": "HackBricks",
-            "label": "Bricks"
-          },
-          {
-            "kind": "menu",
-            "name": "HackBricks"
-          }
-        ]
+        "slots": [],
+        "host_ui": false
       },
       {
         "name": "attach",
@@ -331,7 +1245,7 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Attach 0.7.4",
+          "title": "Legacy Attach command",
           "x-solidcraft-icon": "assets/icons/screw.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -445,22 +1359,49 @@
             }
           }
         },
-        "slots": [
-          {
-            "kind": "ribbon",
-            "name": "Attach"
-          },
-          {
-            "kind": "menu",
-            "name": "HackBricks"
-          }
-        ]
+        "slots": [],
+        "host_ui": false
       }
     ],
     "limits": {
       "fuel": 1000000000,
       "memory_mib": 64,
       "deadline_ms": 30000
-    }
+    },
+    "permissions": {
+      "command_groups": [
+        "plugin"
+      ]
+    },
+    "ribbon_groups": [
+      {
+        "entries": [
+          "brick-c",
+          "brick-lf",
+          "brick-l",
+          "brick-t",
+          "brick-tc",
+          "brick-m",
+          "brick-s",
+          "brick-u"
+        ],
+        "icon": "assets/logo.svg",
+        "label": "Bricks"
+      },
+      {
+        "entries": [
+          "attach-screw-easy",
+          "attach-nut-easy",
+          "attach-screw-slot",
+          "attach-nut-hex",
+          "attach-clip-a",
+          "attach-clip",
+          "attach-locker",
+          "attach-clip-m4"
+        ],
+        "icon": "assets/icons/screw.svg",
+        "label": "Attach"
+      }
+    ]
   }
 }
