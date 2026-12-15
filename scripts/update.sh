@@ -50,6 +50,9 @@ params=$(jq -nc \
   --arg archive "$archive" \
   --argjson replace "$replace" \
   '{path:$path, approval:$approval, archive:$archive, replace:$replace}')
-"$cli" --keep-plugin-approvals exec plugin.install "$params" | jq '{id, name, version, folder, installed, replaces}'
+installed=$(
+  "$cli" --keep-plugin-approvals exec plugin.install "$params"
+)
+printf '%s' "$installed" | jq '{id, name, version, folder, installed, replaces}'
 
 echo "== Done: $id installed from $zip (no restart needed)"

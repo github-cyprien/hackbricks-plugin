@@ -11,10 +11,10 @@
 //! blocks with the same chamfers. Cells are one brick pitch apart (8 mm in X and Y); a part rests
 //! on Z=0 (centred in X and Y), its bricks joined into one body, placed in its own component.
 //!
-//! The `attach` entry makes both the fasteners and the pieces that lock parts together. The `clip` (clip-x) is a
-//! 4 × length mm bar of three coaxial frusta along X, 3.2 mm thick, with a 2.0 → 3.2 mm
-//! trapezoidal slot through it. The `locker` is a vertical peg, Ø 5.3 mm, tapering from 1.8 mm
-//! wide at the bottom to 3.1 mm at the top; its reinforced version widens to 2.0–3.2 mm and adds
+//! The `attach` entry makes fasteners and parts that lock HackBricks together. The `clip` (clip-x)
+//! is a 4 × length mm bar of three coaxial frusta along X, 3.2 mm thick, with a 2.0 → 3.2 mm
+//! trapezoidal slot through it. The `locker` is a vertical peg, Ø 5.1 mm, tapering from 1.8 mm
+//! wide at the bottom to 2.9 mm at the top; its reinforced version widens to 2.0–3.0 mm and adds
 //! a notch in the top.
 //!
 //! Its fasteners are a countersunk slotted screw, an easy-head screw, a hex nut and an easy-head
@@ -154,12 +154,7 @@ impl Guest for Plugin {
             "attach" => make_attach(&params),
             _ => Err(invalid("entry", format!("no entry `{entry}`"))),
         }?;
-        if params
-            .get("remember")
-            .and_then(Value::as_bool)
-            .unwrap_or(false)
-            && !is_preview()
-        {
+        if flag(&params, "remember", false)? && !is_preview()? {
             save_remembered(&entry, &params)?;
         }
         Ok(result)
@@ -169,8 +164,43 @@ impl Guest for Plugin {
 impl DialogGuest for Plugin {
     fn update_fields(entry: String, values: String) -> Result<String, PluginError> {
         let values: Value = serde_json::from_str(&values).map_err(|e| invalid("values", e))?;
-        if !flag(&values, "remember", false) {
-            return Ok("{}".to_string());
+        let swap_mount_dimensions = entry == "part"
+            && values.get("family").and_then(Value::as_str) == Some("M")
+            && flag(&values, "swap_dimensions", false)?;
+        let selected_preset =
+            if entry == "part" && values.get("family").and_then(Value::as_str) == Some("M") {
+                match values.get("mount_preset").and_then(Value::as_str) {
+                    Some("esp32_devkit_v1_30") => Some((51.5, 28.2)),
+                    Some("rc522") => Some((60.0, 40.0)),
+                    Some("arduino_nano_classic") => Some((45.0, 18.0)),
+                    Some("raspberry_pi_pico") => Some((51.0, 21.0)),
+                    Some("lolin_d1_mini_v4") => Some((34.2, 25.6)),
+                    Some("nodemcu_esp8266_v1") => Some((48.26, 25.4)),
+                    Some("one_button") => Some((19.5, 13.3)),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+        let mount_preset_applied = selected_preset.is_some();
+        let mut patch = serde_json::Map::new();
+        if let Some((length, width)) = selected_preset {
+            patch.insert("board_length".to_string(), json!({"value": length}));
+            patch.insert("board_width".to_string(), json!({"value": width}));
+            patch.insert("mount_preset".to_string(), json!({"value": ""}));
+        }
+        if swap_mount_dimensions {
+            if let (Some(length), Some(width)) = (
+                values.get("board_length").cloned(),
+                values.get("board_width").cloned(),
+            ) {
+                patch.insert("board_length".to_string(), json!({"value": width}));
+                patch.insert("board_width".to_string(), json!({"value": length}));
+            }
+            patch.insert("swap_dimensions".to_string(), json!({"value": false}));
+        }
+        if !flag(&values, "remember", false)? {
+            return Ok(Value::Object(patch).to_string());
         }
         let metadata = reply(
             "document.inspect",
@@ -202,17 +232,21 @@ impl DialogGuest for Plugin {
             }
         }
         let Some(key) = settings_key(&entry, &values) else {
-            return Ok("{}".to_string());
+            return Ok(Value::Object(patch).to_string());
         };
         let Some(stored) = metadata.get(&key) else {
-            return Ok("{}".to_string());
+            return Ok(Value::Object(patch).to_string());
         };
         if !stored.is_object() {
-            return Ok("{}".to_string());
+            return Ok(Value::Object(patch).to_string());
         }
-        let mut patch = serde_json::Map::new();
         if let Some(fields) = stored.as_object() {
             for (name, value) in fields {
+                if (mount_preset_applied || swap_mount_dimensions)
+                    && matches!(name.as_str(), "board_length" | "board_width")
+                {
+                    continue;
+                }
                 patch.insert(name.clone(), json!({"value": value}));
             }
         }
@@ -281,8 +315,6 @@ fn initial_dialog_values(entry: &str, params: &Value) -> bool {
         "attach" => {
             params.get("type").and_then(Value::as_str) == Some("screw_easy")
                 && params.get("length").and_then(Value::as_i64) == Some(3)
-                && params.get("height").and_then(Value::as_i64) == Some(1)
-                && params.get("strong").and_then(Value::as_bool) == Some(false)
                 && params.get("place_beside").and_then(Value::as_bool) == Some(true)
         }
         _ => false,
@@ -297,7 +329,13 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
             "S" | "U" => &["length", "width", "depth", "height", "place_beside"],
             "T" => &["length", "place_beside"],
             "TC" => &["length", "width", "place_beside"],
-            "M" => &["board_length", "board_width", "place_beside"],
+            "M" => &[
+                "board_length",
+                "board_width",
+                "show_board",
+                "opposite_mount",
+                "place_beside",
+            ],
             _ => &[],
         },
         "attach" => match params
@@ -343,7 +381,7 @@ fn save_remembered(entry: &str, params: &Value) -> Result<(), PluginError> {
 
 /// The `part` entry: a HackBrick part from its `family`.
 fn make_part(params: &Value) -> Result<String, PluginError> {
-    let place = flag(params, "place_beside", true);
+    let place = flag(params, "place_beside", true)?;
     let family = params
         .get("family")
         .and_then(Value::as_str)
@@ -407,7 +445,7 @@ fn make_part(params: &Value) -> Result<String, PluginError> {
 
 /// The M family: a Brick mount for a breakout board, from the board's length and width.
 fn make_mount(params: &Value) -> Result<String, PluginError> {
-    let place = flag(params, "place_beside", true);
+    let place = flag(params, "place_beside", true)?;
     let board_length = number(params, "board_length", 27.0, 8.0, 240.0)?;
     let board_width = number(params, "board_width", 27.5, 5.0, 200.0)?;
 
@@ -419,21 +457,123 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
         / 2.0;
     let y_shift = y_shift.round();
 
+    let preview = is_preview()?;
     let dims = format!("{}x{}", millimetres(board_length), millimetres(board_width));
     let body = unique_body_name("Brick mount", &dims)?;
-    let preview = is_preview();
 
-    // The row of standard bricks, holes up, along Y.
+    build_mount_support(&body, holes, row_len, x_shift, y_shift, preview)?;
+    let centre_x = (-y_shift - MOUNT_CORNER + BRICK_SIZE) / 2.0;
+
+    let show_board = flag(params, "show_board", false)?;
+    let opposite_mount = flag(params, "opposite_mount", false)?;
+    let mut group = vec![body.clone()];
+    let row_center_x = BRICK_SIZE / 2.0 - centre_x;
+    let mut opposite_body = None;
+
+    if opposite_mount {
+        let opposite_name = unique_body_name("Brick mount opposite", &dims)?;
+        build_mount_support(&opposite_name, holes, row_len, x_shift, y_shift, preview)?;
+
+        let row_spacing =
+            ((board_width + BRICK_SIZE + MOUNT_MARGIN) / BRICK_SIZE).ceil() * BRICK_SIZE;
+        run(
+            "solid.move",
+            json!({
+                "bodies": [opposite_name],
+                "axis": Z,
+                "angle": "180 deg",
+                "origin": [0.0, 0.0, 0.0],
+            }),
+        )?;
+        run(
+            "solid.move",
+            json!({
+                "bodies": [opposite_name],
+                "translate": [2.0 * row_center_x - row_spacing, row_len, 0.0],
+            }),
+        )?;
+        group.push(opposite_name.clone());
+        opposite_body = Some(opposite_name);
+    }
+
+    let board_body = if show_board {
+        let board_name = unique_body_name("Electronics board", &dims)?;
+        // Keep the board in the same slot whether or not its opposite support is present. With
+        // only one support, the board extends outward from its clamp rather than over the brick row.
+        let board_center_x = row_center_x
+            - ((board_width + BRICK_SIZE + MOUNT_MARGIN) / BRICK_SIZE).ceil() * BRICK_SIZE / 2.0;
+        run(
+            "solid.box",
+            json!({
+                "length": board_width,
+                "width": board_length,
+                "height": 1.6,
+                "center": [board_center_x, row_len / 2.0, BRICK_HEIGHT / 2.0],
+                "body_name": board_name,
+            }),
+        )?;
+        run(
+            "appearance.assign",
+            json!({"bodies": [board_name], "color": "#2e9b55"}),
+        )?;
+        group.push(board_name.clone());
+        Some(board_name)
+    } else {
+        None
+    };
+
+    let offset = settle_bodies(
+        &group,
+        Settle {
+            place,
+            align_y: true,
+            ground_z: true,
+        },
+    )?;
+    let made_component = reply("component.from_bodies", json!({"bodies": group}))?;
+    if !made_component
+        .get("components")
+        .and_then(Value::as_array)
+        .is_some_and(|components| !components.is_empty())
+    {
+        return Err(invalid(
+            "component",
+            "the new bodies were not made into a component",
+        ));
+    }
+    Ok(json!({
+        "family": "M",
+        "type": "breakout",
+        "board": [board_length, board_width],
+        "holes": holes,
+        "tabs": [x_shift, y_shift],
+        "body": body,
+        "component": body,
+        "board_body": board_body,
+        "opposite_body": opposite_body,
+        "opposite_row_spacing_mm": if opposite_mount { ((board_width + BRICK_SIZE + MOUNT_MARGIN) / BRICK_SIZE).ceil() * BRICK_SIZE } else { 0.0 },
+        "offset": offset,
+    })
+    .to_string())
+}
+
+/// Builds one breakout-board support body from its row and tab offsets.
+fn build_mount_support(
+    body: &str,
+    holes: u32,
+    row_len: f64,
+    x_shift: f64,
+    y_shift: f64,
+    preview: bool,
+) -> Result<(), PluginError> {
     brick_up(
-        &body,
+        body,
         [BRICK_SIZE / 2.0, BRICK_SIZE / 2.0, BRICK_HEIGHT / 2.0],
         preview,
     )?;
-    pattern(&body, &[Repeat::bricks(Y, holes)])?;
+    pattern(body, &[Repeat::bricks(Y, holes)])?;
 
-    let mut tools: Vec<String> = Vec::new();
-
-    // The solid flange along the -X side.
+    let mut tools = Vec::new();
     if y_shift > 0.0 {
         let flange = format!("{body}__flange");
         run(
@@ -448,8 +588,6 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
         )?;
         tools.push(flange);
     }
-
-    // The clamp block at each end, from the row end inwards along Y.
     if x_shift > 0.0 {
         for (suffix, y_center) in [
             ("__block_start", x_shift / 2.0),
@@ -462,11 +600,7 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
                     "length": MOUNT_CORNER,
                     "width": x_shift,
                     "height": BRICK_HEIGHT,
-                    "center": [
-                        -y_shift - MOUNT_CORNER / 2.0,
-                        y_center,
-                        BRICK_HEIGHT / 2.0,
-                    ],
+                    "center": [-y_shift - MOUNT_CORNER / 2.0, y_center, BRICK_HEIGHT / 2.0],
                     "body_name": block,
                 }),
             )?;
@@ -474,10 +608,6 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
         }
     }
 
-    // Two triangular lips at each end: a thinner slab at the bottom and at the top, leaving the
-    // 2.4 mm board slot between them. The triangle has its right angle at the clamp's inner
-    // corner, with legs towards -X and ±Y.
-    let mut lips: Vec<String> = Vec::new();
     for (end, suffix) in [("start", "__lip_start"), ("end", "__lip_end")] {
         let (angle, right_y) = if end == "start" {
             ("90 deg", x_shift)
@@ -501,62 +631,29 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
             )?;
             run(
                 "solid.move",
-                json!({
-                    "bodies": [lip],
-                    "axis": Z,
-                    "angle": angle,
-                    "origin": [0.0, 0.0, 0.0],
-                }),
+                json!({"bodies": [lip], "axis": Z, "angle": angle, "origin": [0.0, 0.0, 0.0]}),
             )?;
             run(
                 "solid.move",
-                json!({
-                    "bodies": [lip],
-                    "translate": [-y_shift, right_y, z_base],
-                }),
+                json!({"bodies": [lip], "translate": [-y_shift, right_y, z_base]}),
             )?;
-            lips.push(lip);
+            tools.push(lip);
         }
     }
-    tools.extend(lips);
 
     let tool_refs: Vec<&str> = tools.iter().map(String::as_str).collect();
     if !tool_refs.is_empty() {
-        join(&body, &tool_refs)?;
+        join(body, &tool_refs)?;
     }
-
     if !preview {
-        graduations(&body, row_len, x_shift, y_shift)?;
+        graduations(body, row_len, x_shift, y_shift)?;
     }
-
-    // Centre the part in X; `into_component` sets its front edge on Y=0 and its bottom on Z=0.
-    let x_min = -y_shift - MOUNT_CORNER;
-    let centre_x = (x_min + BRICK_SIZE) / 2.0;
+    let centre_x = (-y_shift - MOUNT_CORNER + BRICK_SIZE) / 2.0;
     run(
         "solid.move",
         json!({"bodies": [body], "translate": [-centre_x, 0.0, 0.0]}),
     )?;
-
-    let offset = into_component(
-        &body,
-        Settle {
-            place,
-            align_y: true,
-            ground_z: true,
-            axis: StepAxis::X,
-        },
-    )?;
-    Ok(json!({
-        "family": "M",
-        "type": "breakout",
-        "board": [board_length, board_width],
-        "holes": holes,
-        "tabs": [x_shift, y_shift],
-        "body": body,
-        "component": body,
-        "offset": offset,
-    })
-    .to_string())
+    Ok(())
 }
 
 /// Cuts the 1 mm graduation grooves on the mount's four sides: along the two long sides (X
@@ -707,7 +804,6 @@ fn finish(
             place,
             align_y: true,
             ground_z: true,
-            axis: StepAxis::X,
         },
     )?;
     Ok(json!({
@@ -858,7 +954,7 @@ fn make_cells(
         return Err(invalid("size", "the part has no bricks"));
     }
     let body = unique_body_name(family, &dims)?;
-    let preview = is_preview();
+    let preview = is_preview()?;
     let centre = Bounds::of(&cells).centre();
     let bricks = cells.len() as u32;
 
@@ -1016,7 +1112,7 @@ fn make_vertical(
         .collect::<Vec<_>>()
         .join("x");
     let body = unique_body_name(family, &dims)?;
-    let preview = is_preview();
+    let preview = is_preview()?;
 
     let l = length as f64;
     let w = width as f64;
@@ -1183,7 +1279,7 @@ fn twist_arm(
 fn make_twist(family: &str, length: u32, place: bool) -> Result<String, PluginError> {
     let dims = length.to_string();
     let body = unique_body_name(family, &dims)?;
-    let preview = is_preview();
+    let preview = is_preview()?;
     let cy = (length as f64 - 1.0) * BRICK_SIZE / 2.0;
     twist_arm(&body, length, 0.0, -cy, Arm::AlongY, preview)?;
     finish(family, vec![length], length, preview, &body, place)
@@ -1201,7 +1297,7 @@ fn make_twist_corner(
 ) -> Result<String, PluginError> {
     let dims = format!("{length}x{width}");
     let body = unique_body_name(family, &dims)?;
-    let preview = is_preview();
+    let preview = is_preview()?;
 
     // The shared corner (slot 0 of both arms) sits so the whole L is centred on the origin.
     let bx = -((width as f64 - 1.0) * BRICK_SIZE / 2.0);
@@ -1224,12 +1320,15 @@ fn make_twist_corner(
 
 /// The `attach` entry: picks the screw, nut, clip or locker from its `type`.
 fn make_attach(params: &Value) -> Result<String, PluginError> {
-    let place = flag(params, "place_beside", true);
+    let place = flag(params, "place_beside", true)?;
     let kind = params
         .get("type")
         .and_then(Value::as_str)
         .unwrap_or("screw_easy")
         .to_ascii_lowercase();
+    if is_preview()? {
+        return make_attach_preview(params, &kind, place);
+    }
     match kind.as_str() {
         "screw_easy" => {
             make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_easy", place)
@@ -1239,13 +1338,13 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
         }
         "nut_easy" => make_nut(
             "nut_easy",
-            flag(params, "strong", false),
+            flag(params, "strong", false)?,
             count_range(params, "height", 1, 1, 5)?,
             place,
         ),
         "nut_hex" => make_nut(
             "nut_hex",
-            flag(params, "strong", false),
+            flag(params, "strong", false)?,
             count_range(params, "height", 1, 1, 5)?,
             place,
         ),
@@ -1267,7 +1366,7 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
         ),
         "locker" => {
             let length = count_range(params, "length", 3, 2, 8)?;
-            make_locker(length, flag(params, "strong", false), place)
+            make_locker(length, flag(params, "strong", false)?, place)
         }
         "clip_m4" => make_clip_piece(
             count_range(params, "length", 3, 2, 8)?,
@@ -1279,6 +1378,206 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
         ),
         _ => Err(invalid("type", format!("no attach type `{kind}`"))),
     }
+}
+
+/// Builds a quick silhouette for the Attach dialog without threads or boolean details.
+fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String, PluginError> {
+    match kind {
+        "screw_easy" | "screw_slot" => {
+            let length = count_range(params, "length", 3, 2, 8)?;
+            let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
+            let head_height = if kind == "screw_slot" {
+                SLOT_HEAD_HEIGHT
+            } else {
+                EASY_HEAD_HEIGHT
+            };
+            let total = head_height + rod_len;
+            let family = if kind == "screw_slot" {
+                "Screw slot"
+            } else {
+                "Screw easy"
+            };
+            let body = unique_body_name(family, &length.to_string())?;
+            let head = format!("{body}__preview_head");
+            run(
+                "solid.cylinder",
+                json!({
+                    "radius": SCREW_RADIUS,
+                    "height": rod_len,
+                    "base": [0.0, 0.0, -total / 2.0 + head_height],
+                    "axis": "Z",
+                    "body_name": body,
+                }),
+            )?;
+            run(
+                "solid.cylinder",
+                json!({
+                    "radius": COLLAR_RADIUS,
+                    "height": head_height,
+                    "base": [0.0, 0.0, -total / 2.0],
+                    "axis": "Z",
+                    "body_name": head,
+                }),
+            )?;
+            join(&body, &[head.as_str()])?;
+            let offset = finish_attach_preview(&body, place)?;
+            Ok(json!({
+                "type": kind,
+                "length": length,
+                "body": body,
+                "component": body,
+                "offset": offset,
+            })
+            .to_string())
+        }
+        "nut_easy" | "nut_hex" => {
+            let strong = flag(params, "strong", false)?;
+            let height = count_range(params, "height", 1, 1, 5)?;
+            let tall = NUT_HEIGHT * height as f64;
+            let base = if kind == "nut_hex" { "hex" } else { "easy" };
+            let mut dims = base.to_string();
+            if strong {
+                dims.push_str(" strong");
+            }
+            if height > 1 {
+                dims.push_str(&format!(" h{height}"));
+            }
+            let body = unique_body_name("Nut", &dims)?;
+            if kind == "nut_hex" {
+                run(
+                    "solid.box",
+                    json!({
+                        "length": HEX_ACROSS_FLATS,
+                        "width": HEX_ACROSS_FLATS,
+                        "height": tall,
+                        "center": [0.0, 0.0, 0.0],
+                        "body_name": body,
+                    }),
+                )?;
+            } else {
+                run(
+                    "solid.cylinder",
+                    json!({
+                        "radius": 5.5,
+                        "height": tall,
+                        "base": [0.0, 0.0, -tall / 2.0],
+                        "axis": "Z",
+                        "body_name": body,
+                    }),
+                )?;
+            }
+            let offset = finish_attach_preview(&body, place)?;
+            Ok(json!({
+                "type": kind,
+                "strong": strong,
+                "height": height,
+                "height_mm": tall,
+                "body": body,
+                "component": body,
+                "offset": offset,
+            })
+            .to_string())
+        }
+        "clip_a" | "clip" | "clip_m4" => {
+            let length = count_range(params, "length", 3, 2, 8)?;
+            let (spec, family) = match kind {
+                "clip" => (&CLIP_X, "Clip"),
+                "clip_m4" => (&CLIP_A, "Clip M4"),
+                _ => (&CLIP_A, "Clip A"),
+            };
+            let body = unique_body_name(family, &length.to_string())?;
+            let clip_length = 4.0 * length as f64;
+            let max_radius = CLIP_R1.max(CLIP_R2).max(CLIP_R3).max(spec.right_radius);
+            run(
+                "solid.cylinder",
+                json!({
+                    "radius": max_radius,
+                    "height": clip_length,
+                    "base": [-clip_length / 2.0, 0.0, 0.0],
+                    "axis": "X",
+                    "body_name": body,
+                }),
+            )?;
+            let thickness = format!("{body}__preview_thickness");
+            run(
+                "solid.box",
+                json!({
+                    "length": clip_length + 2.0,
+                    "width": 2.0 * max_radius + 2.0,
+                    "height": spec.thickness,
+                    "center": [0.0, 0.0, 0.0],
+                    "body_name": thickness,
+                }),
+            )?;
+            run(
+                "solid.combine",
+                json!({
+                    "target": body,
+                    "tools": [thickness],
+                    "operation": "intersect",
+                    "keep_tools": false,
+                }),
+            )?;
+            let offset = finish_attach_preview(&body, place)?;
+            Ok(json!({
+                "type": kind,
+                "length": length,
+                "body": body,
+                "component": body,
+                "offset": offset,
+            })
+            .to_string())
+        }
+        "locker" => {
+            let length = count_range(params, "length", 3, 2, 8)?;
+            let strong = flag(params, "strong", false)?;
+            let height = 4.0 * length as f64 - 1.8;
+            let dims = if strong {
+                format!("{length} strong")
+            } else {
+                length.to_string()
+            };
+            let body = unique_body_name("Locker", &dims)?;
+            run(
+                "solid.cylinder",
+                json!({
+                    "radius": LOCKER_RADIUS,
+                    "height": height,
+                    "base": [0.0, 0.0, -height / 2.0],
+                    "axis": "Z",
+                    "body_name": body,
+                }),
+            )?;
+            let (half_bottom, half_top) = if strong {
+                (LOCKER_STRONG_HALF_BOTTOM, LOCKER_STRONG_HALF_TOP)
+            } else {
+                (LOCKER_HALF_BOTTOM, LOCKER_HALF_TOP)
+            };
+            cut_locker_profile(&body, height, half_bottom, half_top, false)?;
+            let offset = finish_attach_preview(&body, place)?;
+            Ok(json!({
+                "type": kind,
+                "length": length,
+                "strong": strong,
+                "body": body,
+                "component": body,
+                "offset": offset,
+            })
+            .to_string())
+        }
+        _ => Err(invalid("type", format!("no attach type `{kind}`"))),
+    }
+}
+
+fn finish_attach_preview(body: &str, place: bool) -> Result<[f64; 2], PluginError> {
+    into_component(
+        body,
+        Settle {
+            place,
+            align_y: false,
+            ground_z: false,
+        },
+    )
 }
 
 /// Builds a locker: a vertical cylinder Ø 5.1 mm whose cross-section is a trapezoid that widens
@@ -1311,12 +1610,37 @@ fn make_locker(length: u32, strong: bool, place: bool) -> Result<String, PluginE
         }),
     )?;
 
-    // Cut the two flat sides with a big box whose inner face goes through the trapezoid's bottom
-    // corner, turned about Y so it also goes through the top corner (half_top - half_bottom
-    // further out). The turn is about the bottom corner, at -height/2. solid.move reads a bare
-    // number as degrees, so the angle is given with its unit.
+    cut_locker_profile(&body, height, half_bottom, half_top, strong)?;
+
+    let offset = into_component(
+        &body,
+        Settle {
+            place,
+            align_y: false,
+            ground_z: false,
+        },
+    )?;
+    Ok(json!({
+        "type": "locker",
+        "length": length,
+        "strong": strong,
+        "body": body,
+        "component": body,
+        "offset": offset,
+    })
+    .to_string())
+}
+
+/// Cuts the two tapered flats of a locker and, for the strong version, its top notch.
+fn cut_locker_profile(
+    body: &str,
+    height: f64,
+    half_bottom: f64,
+    half_top: f64,
+    notch: bool,
+) -> Result<(), PluginError> {
     let angle = (half_top - half_bottom).atan2(height).to_degrees();
-    let mut tools: Vec<String> = Vec::new();
+    let mut tools = Vec::new();
     for (side, suffix) in [(1.0_f64, "__cut_plus"), (-1.0_f64, "__cut_minus")] {
         let tool = format!("{body}{suffix}");
         let inner = side * half_bottom;
@@ -1351,8 +1675,8 @@ fn make_locker(length: u32, strong: bool, place: bool) -> Result<String, PluginE
         }),
     )?;
 
-    if strong {
-        let notch = format!("{body}__notch");
+    if notch {
+        let notch_body = format!("{body}__notch");
         run(
             "solid.box",
             json!({
@@ -1360,38 +1684,20 @@ fn make_locker(length: u32, strong: bool, place: bool) -> Result<String, PluginE
                 "width": LOCKER_NOTCH,
                 "height": LOCKER_NOTCH_DEPTH,
                 "center": [0.0, 0.0, height / 2.0 - LOCKER_NOTCH_DEPTH / 2.0],
-                "body_name": notch,
+                "body_name": notch_body,
             }),
         )?;
         run(
             "solid.combine",
             json!({
                 "target": body,
-                "tools": [notch],
+                "tools": [notch_body],
                 "operation": "cut",
                 "keep_tools": false,
             }),
         )?;
     }
-
-    let offset = into_component(
-        &body,
-        Settle {
-            place,
-            align_y: false,
-            ground_z: false,
-            axis: StepAxis::X,
-        },
-    )?;
-    Ok(json!({
-        "type": "locker",
-        "length": length,
-        "strong": strong,
-        "body": body,
-        "component": body,
-        "offset": offset,
-    })
-    .to_string())
+    Ok(())
 }
 
 /// Builds a clip from one of the two specs: three coaxial frusta along X give the outer shape,
@@ -1567,7 +1873,6 @@ fn make_clip_piece(
             place,
             align_y: false,
             ground_z: false,
-            axis: StepAxis::X,
         },
     )?;
     Ok(json!({
@@ -1732,7 +2037,6 @@ fn make_screw_part(length: u32, kind: &str, place: bool) -> Result<String, Plugi
             place,
             align_y: false,
             ground_z: false,
-            axis: StepAxis::X,
         },
     )?;
     Ok(json!({
@@ -1848,7 +2152,6 @@ fn make_nut(kind: &str, strong: bool, height: u32, place: bool) -> Result<String
             place,
             align_y: false,
             ground_z: false,
-            axis: StepAxis::X,
         },
     )?;
     Ok(json!({
@@ -1917,15 +2220,21 @@ fn thread(face: [f64; 3], clearance: f64) -> Result<(), PluginError> {
 // --- Bricks and commands ------------------------------------------------------------------
 
 /// Whether this run is a live preview of a dialog.
-fn is_preview() -> bool {
-    reply("plugin.preview", json!({}))
-        .ok()
-        .and_then(|value| value.get("preview").and_then(Value::as_bool))
-        .unwrap_or(false)
+fn is_preview() -> Result<bool, PluginError> {
+    let result = reply("plugin.preview", json!({}))?;
+    result
+        .get("preview")
+        .and_then(Value::as_bool)
+        .ok_or_else(|| {
+            invalid(
+                "plugin.preview",
+                "reply is missing a boolean `preview` field",
+            )
+        })
 }
 
 /// Creates the standard brick centred at `b`: box, hourglass hole, and 45° chamfers on its twelve
-/// outer edges. In a preview the hole and chamfers are left out.
+/// outer edges. A preview uses a cylindrical hole and skips the chamfers.
 fn brick_up(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
     run(
         "solid.box",
@@ -1937,11 +2246,28 @@ fn brick_up(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
             "body_name": body,
         }),
     )?;
-    if !preview {
+    if preview {
+        preview_hole(body, b)?;
+    } else {
         hole(body, b)?;
         chamfer(body, b)?;
     }
     Ok(())
+}
+
+/// A fast, straight cylindrical hole for the brick preview.
+fn preview_hole(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
+    run(
+        "solid.cylinder",
+        json!({
+            "radius": 2.6,
+            "height": BRICK_HEIGHT + 2.0,
+            "base": [b[0], b[1], b[2] - BRICK_HEIGHT / 2.0 - 1.0],
+            "axis": "Z",
+            "operation": "cut",
+            "targets": [body],
+        }),
+    )
 }
 
 /// The standard brick turned 90° about X, so its hole points along Y (the L, S and U walls).
@@ -2012,17 +2338,10 @@ fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginErro
 }
 
 #[derive(Clone, Copy)]
-enum StepAxis {
-    X,
-    Y,
-}
-
-#[derive(Clone, Copy)]
 struct Settle {
     place: bool,
     align_y: bool,
     ground_z: bool,
-    axis: StepAxis,
 }
 
 /// Puts the finished body in its own component, so parts can be jointed to one another. With
@@ -2049,36 +2368,81 @@ fn into_component(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
     Ok(offset)
 }
 
-/// Aligns the new body on X=0 (`align_x`) and/or Z=0 (`ground_z`), then (when `place` is set)
-/// moves it in 8 mm steps along `axis` (+X or +Y) until its bounding box overlaps no other body.
+/// Aligns the new body on Y=0 (`align_y`) and/or Z=0 (`ground_z`), then (when `place` is set)
+/// moves it in 8 mm steps along +X until its bounding box overlaps no other body.
 /// Boxes that only touch are clear. Refuses when 512 mm is still not enough. Returns the
 /// horizontal offset.
 fn settle(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
+    settle_bodies(&[body.to_string()], opts)
+}
+
+fn settle_bodies(bodies_to_place: &[String], opts: Settle) -> Result<[f64; 2], PluginError> {
     let document = reply(
         "document.inspect",
         json!({"bodies": true, "measure": true, "timeline": false}),
     )?;
     let Some(bodies) = document.get("bodies").and_then(Value::as_array) else {
-        return Ok([0.0, 0.0]);
+        return Err(invalid(
+            "placement",
+            "document inspection is missing the bodies list",
+        ));
     };
     let mut mine: Option<[f64; 6]> = None;
     let mut others: Vec<[f64; 6]> = Vec::new();
+    let mut found_ours = Vec::new();
+    let is_ours = |name: &str| bodies_to_place.iter().any(|body| body == name);
     for entry in bodies {
         let name = entry
             .get("name")
             .and_then(Value::as_str)
             .unwrap_or_default();
+        let ours = is_ours(name);
         let Some(bounds) = bounding_box(entry) else {
+            if ours {
+                return Err(invalid(
+                    "placement",
+                    format!("body `{name}` is missing its bounding box"),
+                ));
+            }
+            if opts.place {
+                return Err(invalid(
+                    "placement",
+                    format!("existing body `{name}` is missing its bounding box"),
+                ));
+            }
             continue;
         };
-        if name == body {
-            mine = Some(bounds);
+        if ours {
+            found_ours.push(name.to_string());
+            mine = Some(match mine {
+                Some(current) => [
+                    current[0].min(bounds[0]),
+                    current[1].max(bounds[1]),
+                    current[2].min(bounds[2]),
+                    current[3].max(bounds[3]),
+                    current[4].min(bounds[4]),
+                    current[5].max(bounds[5]),
+                ],
+                None => bounds,
+            });
         } else {
             others.push(bounds);
         }
     }
+    if let Some(missing) = bodies_to_place
+        .iter()
+        .find(|body| !found_ours.iter().any(|found| found == *body))
+    {
+        return Err(invalid(
+            "placement",
+            format!("generated body `{missing}` was not found in document inspection"),
+        ));
+    }
     let Some(mine) = mine else {
-        return Ok([0.0, 0.0]);
+        return Err(invalid(
+            "placement",
+            "could not measure the generated bodies",
+        ));
     };
 
     // Align min_y to Y=0 and/or min_z to Z=0.
@@ -2093,51 +2457,34 @@ fn settle(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
         mine[5] + dz,
     ];
 
-    // Find the first free spot along +X or +Y, using the body where it will stand.
+    // Find the first free spot along +X, using the body where it will stand.
     let mut dx = 0.0;
-    let mut dy = base_dy;
+    let dy = base_dy;
     if opts.place && !others.is_empty() {
         const STEP: f64 = 8.0;
         const MAX_STEPS: u32 = 64;
         let mut found = false;
         for step in 0..=MAX_STEPS {
             let candidate = STEP * step as f64;
-            let shifted = match opts.axis {
-                StepAxis::X => [
-                    base[0] + candidate,
-                    base[1] + candidate,
-                    base[2],
-                    base[3],
-                    base[4],
-                    base[5],
-                ],
-                StepAxis::Y => [
-                    base[0],
-                    base[1],
-                    base[2] + candidate,
-                    base[3] + candidate,
-                    base[4],
-                    base[5],
-                ],
-            };
+            let shifted = [
+                base[0] + candidate,
+                base[1] + candidate,
+                base[2],
+                base[3],
+                base[4],
+                base[5],
+            ];
             if !others.iter().any(|other| boxes_overlap(&shifted, other)) {
-                match opts.axis {
-                    StepAxis::X => dx += candidate,
-                    StepAxis::Y => dy += candidate,
-                }
+                dx += candidate;
                 found = true;
                 break;
             }
         }
         if !found {
-            let axis_label = match opts.axis {
-                StepAxis::X => "+X",
-                StepAxis::Y => "+Y",
-            };
             return Err(invalid(
                 "place_beside",
                 format!(
-                    "no free spot within {} mm along {axis_label}; uncheck Placer à côté",
+                    "no free spot within {} mm along +X; uncheck Placer à côté",
                     STEP * MAX_STEPS as f64
                 ),
             ));
@@ -2147,7 +2494,7 @@ fn settle(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
     if dx != 0.0 || dy != 0.0 || dz != 0.0 {
         run(
             "solid.move",
-            json!({"bodies": [body], "translate": [dx, dy, dz]}),
+            json!({"bodies": bodies_to_place, "translate": [dx, dy, dz]}),
         )?;
     }
     Ok([dx, dy])
@@ -2300,11 +2647,12 @@ fn count_message(min: u32, max: u32) -> String {
 }
 
 /// A true/false field, or the default when it is left out or not a boolean.
-fn flag(params: &Value, field: &str, default: bool) -> bool {
-    params
-        .get(field)
-        .and_then(Value::as_bool)
-        .unwrap_or(default)
+fn flag(params: &Value, field: &str, default: bool) -> Result<bool, PluginError> {
+    match params.get(field) {
+        None | Some(Value::Null) => Ok(default),
+        Some(Value::Bool(value)) => Ok(*value),
+        Some(_) => Err(invalid(field, "must be true or false")),
+    }
 }
 
 /// A length in mm from `min` to `max`, or the default when the field is left out.

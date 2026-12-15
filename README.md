@@ -83,11 +83,35 @@ Chaque dimension va de **1 à 30** briques.
 ## La famille M (bricks mounts)
 
 La famille **M (bricks mounts)** du bouton Bricks fabrique le support d'une **carte breakout**
-(plaque électronique) à partir de deux mesures seulement :
+(plaque électronique) à partir de deux mesures seulement. Le champ **Préréglage carte** est vide par
+défaut ; choisir une carte remplit ses dimensions puis revient à « Aucun », afin que l'on puisse
+modifier les valeurs librement :
+
+| Préréglage | Longueur (Y) × largeur (X) |
+|---|---:|
+| ESP32 DevKit V1 (30 broches) | 51,5 × 28,2 mm |
+| Lecteur RFID RC-522 | 60 × 40 mm |
+| Arduino Nano classique | 45 × 18 mm |
+| Raspberry Pi Pico | 51 × 21 mm |
+| LOLIN D1 mini V4 | 34,2 × 25,6 mm |
+| NodeMCU ESP8266 V1.0 | 48,26 × 25,4 mm |
+| 1 button | 19,5 × 13,3 mm |
+
+Les dimensions des cartes compatibles ESP32/NodeMCU et des modules RC-522 varient selon le
+fabricant et la variante. Le préréglage RC-522 correspond au module courant d'environ 60 × 40 mm.
 
 - **Longueur plaque** (`board_length`, en mm, défaut **27**, de 8 à 240) : le long de la rangée de
   briques (Y) ;
 - **Largeur plaque** (`board_width`, en mm, défaut **27,5**, de 5 à 200) : en travers (X).
+
+Le champ **Inverser longueur et largeur** échange les deux valeurs une fois lorsqu'on l'active, puis
+se désactive automatiquement.
+
+Deux options facultatives complètent le support : **Afficher la carte électronique en vert** ajoute
+une plaque verte de 1,6 mm d'épaisseur, et **Ajouter un support opposé** crée un second support
+tourné de 180° et déplacé de l'autre côté, avec les encoches tournées vers la carte. L'écartement
+entre les rangées de briques est arrondi au multiple de 8 mm qui laisse la place à la largeur de
+carte saisie.
 
 Le support reprend le modèle OpenSCAD `openscad/breakout-boards.scad`, avec les mêmes briques
 chamfreinées que le reste du plugin :
@@ -372,8 +396,10 @@ Pour la visserie, **Attach** utilise `solid.thread` (filet modélisé) sur la ti
 de l'écrou, puis `solid.cone`/`solid.cylinder` pour les têtes : la tête à 4 lobes est un moyeu et
 quatre petits cylindres réunis par `solid.combine`.
 
-En **aperçu** (case Aperçu), les trous et les chanfreins sont laissés de côté : la silhouette est la
-même et le redessin est bien plus rapide. L'exécution réelle les ajoute.
+En **aperçu** (case Aperçu), les briques gardent un trou cylindrique simple et omettent les
+chanfreins. Les pièces **Attach** utilisent des cylindres et des boîtes simples, sans filetage ni
+découpes détaillées. Cela accélère le redessin du dialogue ; l'exécution réelle construit la
+géométrie complète.
 
 Toutes ces commandes sont listées dans `runtime.commands` de `plugin.json`. Pour en ajouter une,
 liste-la aussi, sinon l'exécution échoue avec `permission_denied`.

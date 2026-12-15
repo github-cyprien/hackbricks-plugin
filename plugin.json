@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.6.34",
+  "version": "0.7.2",
   "description": "Adds HackBricks parts and mounts (family C, LF, L, T, TC, M, S, U) from Bricks, and fasteners and clips from Attach (screws, nuts, clips, lockers). Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -28,7 +28,8 @@
       "body.rename",
       "plugin.preview",
       "component.from_bodies",
-      "solid.move"
+      "solid.move",
+      "appearance.assign"
     ],
     "entries": [
       {
@@ -37,21 +38,21 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "HackBricks 0.6.34",
+          "title": "HackBricks 0.7.2",
           "x-solidcraft-icon": "assets/logo.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
             "remember": {
               "type": "boolean",
-              "title": "Reprendre les derniers paramètres",
+              "title": "Use last settings",
               "default": true,
-              "description": "Utilise les paramètres de la dernière pièce de cette famille enregistrés dans ce design. Décochez pour repartir des valeurs ci-dessous."
+              "description": "Use the settings of the last part from this family saved in this design. Turn off to use the values below."
             },
             "family": {
               "type": "string",
-              "title": "Famille",
+              "title": "Family",
               "default": "C",
-              "description": "La forme de la pièce. Les dimensions ci-dessous changent pour s'adapter",
+              "description": "The part shape. The dimensions below change to match it.",
               "oneOf": [
                 {
                   "const": "C",
@@ -60,12 +61,12 @@
                 },
                 {
                   "const": "LF",
-                  "title": "LF (L à plat)",
+                  "title": "LF (Flat L)",
                   "x-solidcraft-image": "assets/families/LF.png"
                 },
                 {
                   "const": "L",
-                  "title": "L (L en hauteur)",
+                  "title": "L (Upright L)",
                   "x-solidcraft-image": "assets/families/L.png"
                 },
                 {
@@ -75,30 +76,30 @@
                 },
                 {
                   "const": "TC",
-                  "title": "TC (Twist Corner)",
+                  "title": "TC (Twist corner)",
                   "x-solidcraft-image": "assets/families/TC.png"
                 },
                 {
                   "const": "M",
-                  "title": "M (bricks mounts)",
+                  "title": "M (Brick mount)",
                   "x-solidcraft-image": "assets/families/M.png"
                 },
                 {
                   "const": "S",
-                  "title": "S (S en hauteur)",
+                  "title": "S (Upright S)",
                   "x-solidcraft-image": "assets/families/S.png"
                 },
                 {
                   "const": "U",
-                  "title": "U (U en hauteur)",
+                  "title": "U (Upright U)",
                   "x-solidcraft-image": "assets/families/U.png"
                 }
               ]
             },
             "length": {
               "type": "integer",
-              "title": "Longueur (Y)",
-              "description": "Briques le long de Y",
+              "title": "Length (Y)",
+              "description": "Bricks along Y.",
               "default": 2,
               "minimum": 1,
               "maximum": 30,
@@ -129,8 +130,8 @@
             },
             "width": {
               "type": "integer",
-              "title": "Largeur (X)",
-              "description": "Briques le long de X (bras X pour TC)",
+              "title": "Width (X)",
+              "description": "Bricks along X (the X arm for TC).",
               "default": 2,
               "minimum": 1,
               "maximum": 30,
@@ -159,8 +160,8 @@
             },
             "depth": {
               "type": "integer",
-              "title": "Profondeur",
-              "description": "Briques du bras (S, U)",
+              "title": "Depth",
+              "description": "Bricks in the return arm (S, U).",
               "default": 2,
               "minimum": 1,
               "maximum": 30,
@@ -174,8 +175,8 @@
             },
             "height": {
               "type": "integer",
-              "title": "Hauteur (Z)",
-              "description": "Étages de briques le long de Z",
+              "title": "Height (Z)",
+              "description": "Brick layers along Z.",
               "default": 1,
               "minimum": 1,
               "maximum": 30,
@@ -189,10 +190,54 @@
                 ]
               }
             },
+            "mount_preset": {
+              "type": "string",
+              "title": "Board preset",
+              "default": "",
+              "description": "Fills length and width with the selected board dimensions, then returns to None so you can edit them.",
+              "oneOf": [
+                {
+                  "const": "",
+                  "title": "None"
+                },
+                {
+                  "const": "esp32_devkit_v1_30",
+                  "title": "ESP32 DevKit V1 (30-pin)"
+                },
+                {
+                  "const": "rc522",
+                  "title": "RC-522 RFID reader"
+                },
+                {
+                  "const": "arduino_nano_classic",
+                  "title": "Classic Arduino Nano"
+                },
+                {
+                  "const": "raspberry_pi_pico",
+                  "title": "Raspberry Pi Pico"
+                },
+                {
+                  "const": "lolin_d1_mini_v4",
+                  "title": "LOLIN D1 mini V4"
+                },
+                {
+                  "const": "nodemcu_esp8266_v1",
+                  "title": "NodeMCU ESP8266 V1.0"
+                },
+                {
+                  "const": "one_button",
+                  "title": "Single button"
+                }
+              ],
+              "x-solidcraft-visible-when": {
+                "field": "family",
+                "eq": "M"
+              }
+            },
             "board_length": {
               "type": "number",
-              "title": "Longueur plaque",
-              "description": "Longueur de la plaque électronique, le long de la rangée de briques (Y).",
+              "title": "Board length",
+              "description": "Electronic board length along the brick row (Y).",
               "default": 27,
               "minimum": 8,
               "maximum": 240,
@@ -204,8 +249,8 @@
             },
             "board_width": {
               "type": "number",
-              "title": "Largeur plaque",
-              "description": "Largeur de la plaque électronique (X). Les deux taquets se placent d'après ces deux mesures.",
+              "title": "Board width",
+              "description": "Electronic board width (X). The two clips are positioned from these measurements.",
               "default": 27.5,
               "minimum": 5,
               "maximum": 200,
@@ -215,10 +260,40 @@
                 "eq": "M"
               }
             },
+            "swap_dimensions": {
+              "type": "boolean",
+              "title": "Swap length and width",
+              "description": "Swap the two board dimensions once.",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "family",
+                "eq": "M"
+              }
+            },
+            "show_board": {
+              "type": "boolean",
+              "title": "Show board in green",
+              "description": "Adds a 1.6 mm thick board using the dimensions above.",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "family",
+                "eq": "M"
+              }
+            },
+            "opposite_mount": {
+              "type": "boolean",
+              "title": "Add opposite mount",
+              "description": "Creates a copy of the mount, rotated 180° and moved to the other side of the board. Spacing follows the 8 mm brick grid.",
+              "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "family",
+                "eq": "M"
+              }
+            },
             "place_beside": {
               "type": "boolean",
-              "title": "Placer à côté",
-              "description": "Décale la pièce de 8 mm par pas vers +X si elle chevauche une autre pièce existante.",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
               "default": true
             }
           }
@@ -241,45 +316,45 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "HackBricks Attach 0.6.34",
+          "title": "HackBricks Attach 0.7.2",
           "x-solidcraft-icon": "assets/icons/screw.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
             "remember": {
               "type": "boolean",
-              "title": "Reprendre les derniers paramètres",
+              "title": "Use last settings",
               "default": true,
-              "description": "Utilise les paramètres du dernier outil de ce type enregistrés dans ce design. Décochez pour repartir des valeurs ci-dessous."
+              "description": "Use the settings of the last tool of this type saved in this design. Turn off to use the values below."
             },
             "type": {
               "type": "string",
               "title": "Type",
-              "description": "La pièce à créer : visserie ou pièce d'attache.",
+              "description": "The part to create: a fastener or connector.",
               "default": "screw_easy",
               "oneOf": [
                 {
                   "const": "screw_easy",
-                  "title": "Vis à tête facile",
+                  "title": "Easy-head screw",
                   "x-solidcraft-image": "assets/screws/screw-easy.png"
                 },
                 {
                   "const": "nut_easy",
-                  "title": "Écrou à tête facile",
+                  "title": "Easy-head nut",
                   "x-solidcraft-image": "assets/screws/nut-easy.png"
                 },
                 {
                   "const": "screw_slot",
-                  "title": "Vis fraisée fendue",
+                  "title": "Slotted countersunk screw",
                   "x-solidcraft-image": "assets/screws/screw-slot.png"
                 },
                 {
                   "const": "nut_hex",
-                  "title": "Écrou hexagonal",
+                  "title": "Hex nut",
                   "x-solidcraft-image": "assets/screws/nut-hex.png"
                 },
                 {
                   "const": "clip_a",
-                  "title": "Clip A (fente étroite)",
+                  "title": "Clip A (narrow slot)",
                   "x-solidcraft-image": "assets/clips/clip-a.png"
                 },
                 {
@@ -289,20 +364,20 @@
                 },
                 {
                   "const": "locker",
-                  "title": "Locker (cheville)",
+                  "title": "Locker (peg)",
                   "x-solidcraft-image": "assets/clips/locker.png"
                 },
                 {
                   "const": "clip_m4",
-                  "title": "Clip M4 (trou de vis)",
+                  "title": "M4 clip (screw hole)",
                   "x-solidcraft-image": "assets/clips/clip-m4.png"
                 }
               ]
             },
             "length": {
               "type": "integer",
-              "title": "Longueur",
-              "description": "Vis : tige = 4 × longueur + 3 mm · Clip : 4 × longueur mm · Locker : 4 × longueur − 1,8 mm (les écrous n'en ont pas).",
+              "title": "Length",
+              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
               "default": 3,
               "minimum": 2,
               "maximum": 8,
@@ -320,8 +395,8 @@
             },
             "height": {
               "type": "integer",
-              "title": "Hauteur (pas de 4 mm)",
-              "description": "Hauteur de l'écrou, en pas de 4 mm : 1 à 5, soit 4, 8, 12, 16 ou 20 mm.",
+              "title": "Height (4 mm steps)",
+              "description": "Nut height in 4 mm steps: 1 to 5, or 4, 8, 12, 16 or 20 mm.",
               "default": 1,
               "minimum": 1,
               "maximum": 5,
@@ -335,8 +410,8 @@
             },
             "strong": {
               "type": "boolean",
-              "title": "Renforcé",
-              "description": "Écrous : filetage serré (jeu 0,15 mm). Locker : plus large (2,0 mm en bas, 3,0 mm en haut) et encoche de 1,5 × 1,5 × 0,6 mm au centre du dessus. Décoché : filetage à jeu 0,25 mm ou locker standard.",
+              "title": "Reinforced",
+              "description": "Nuts: tighter thread (0.15 mm clearance). Locker: wider (2.0 mm at the bottom, 3.0 mm at the top) with a 1.5 × 1.5 × 0.6 mm notch in the top. Off: 0.25 mm thread clearance or standard locker.",
               "default": false,
               "x-solidcraft-visible-when": {
                 "field": "type",
@@ -349,8 +424,8 @@
             },
             "place_beside": {
               "type": "boolean",
-              "title": "Placer à côté",
-              "description": "Déplace la pièce de 8 mm par pas vers +X si elle chevauche une autre pièce existante.",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
               "default": true
             }
           }
