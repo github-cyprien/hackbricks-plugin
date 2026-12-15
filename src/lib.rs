@@ -465,6 +465,14 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
     let centre_x = (-y_shift - MOUNT_CORNER + BRICK_SIZE) / 2.0;
 
     let show_board = flag(params, "show_board", false)?;
+    let board_text = match params.get("board_text") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(value)) if value.chars().count() <= 40 => value.trim().to_string(),
+        Some(Value::String(_)) => {
+            return Err(invalid("board_text", "must be 40 characters or fewer"));
+        }
+        Some(_) => return Err(invalid("board_text", "must be text")),
+    };
     let opposite_mount = flag(params, "opposite_mount", false)?;
     let mut group = vec![body.clone()];
     let row_center_x = BRICK_SIZE / 2.0 - centre_x;
@@ -512,6 +520,9 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
                 "body_name": board_name,
             }),
         )?;
+        if !board_text.is_empty() {
+            engrave_board_text(&board_name, &board_text, board_center_x, row_len / 2.0)?;
+        }
         run(
             "appearance.assign",
             json!({"bodies": [board_name], "color": "#2e9b55"}),
@@ -555,6 +566,63 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
         "offset": offset,
     })
     .to_string())
+}
+
+/// Engraves centred lettering into the top of the optional 1.6 mm board body.
+fn engrave_board_text(
+    board: &str,
+    text: &str,
+    centre_x: f64,
+    centre_y: f64,
+) -> Result<(), PluginError> {
+    let sketch = format!("{board} text sketch");
+    run(
+        "sketch.create",
+        json!({
+            "name": sketch,
+            "plane": {
+                "origin": [centre_x, centre_y, BRICK_HEIGHT / 2.0 + 0.8],
+                "x_dir": [1.0, 0.0, 0.0],
+                "y_dir": [0.0, 1.0, 0.0],
+            },
+        }),
+    )?;
+    let sketch_ref = sketch.as_str();
+    let text_result = reply(
+        "sketch.text",
+        json!({
+            "sketch": sketch_ref,
+            "text": text,
+            "at": [0.0, 0.0],
+            "height": 3.0,
+            "align": "center",
+            "vertical_align": "middle",
+        }),
+    )?;
+    let links = text_result
+        .get("links")
+        .and_then(Value::as_array)
+        .cloned()
+        .or_else(|| {
+            text_result
+                .get("link")
+                .and_then(Value::as_str)
+                .map(|link| vec![Value::String(link.to_string())])
+        })
+        .ok_or_else(|| invalid("board_text", "the text sketch did not return its text link"))?;
+    run("sketch.finish", json!({}))?;
+    run(
+        "solid.extrude",
+        json!({
+            "sketch": sketch_ref,
+            "profiles": {"type": "text_regions", "links": links},
+            "distance": 1.0,
+            "direction": "negative",
+            "operation": "cut",
+            "targets": [board],
+            "name": "Engrave board text",
+        }),
+    )
 }
 
 /// Builds one breakout-board support body from its row and tab offsets.

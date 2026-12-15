@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "description": "Adds HackBricks parts and mounts (family C, LF, L, T, TC, M, S, U) from Bricks, and fasteners and clips from Attach (screws, nuts, clips, lockers). Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -275,6 +275,17 @@
               "title": "Show board in green",
               "description": "Adds a 1.6 mm thick board using the dimensions above.",
               "default": false,
+              "x-solidcraft-visible-when": {
+                "field": "family",
+                "eq": "M"
+              }
+            },
+            "board_text": {
+              "type": "string",
+              "title": "Board text",
+              "description": "Engraves centered text 1 mm deep in the displayed board. Only used when Show board in green is enabled.",
+              "default": "",
+              "maxLength": 40,
               "x-solidcraft-visible-when": {
                 "field": "family",
                 "eq": "M"
