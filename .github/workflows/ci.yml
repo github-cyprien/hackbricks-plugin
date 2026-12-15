@@ -14,8 +14,7 @@ permissions:
 
 env:
   # The SolidCraft release whose solidcraft-cli checks and tests the plugin.
-  # Keep it in step with wit/plugin.wit and min_host_version.
-  SOLIDCRAFT_VERSION: "0.60.1"
+  SOLIDCRAFT_VERSION: "0.64.0"
 
 jobs:
   build:
