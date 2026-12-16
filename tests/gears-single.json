@@ -1,0 +1,20 @@
+{
+  "entry": "gears",
+  "description": "A 16-tooth standalone HackBricks gear has one body and the center hole pattern.",
+  "params": {
+    "teeth_a": 16,
+    "paired": false,
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "teeth_a": 16,
+        "teeth_b": null
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

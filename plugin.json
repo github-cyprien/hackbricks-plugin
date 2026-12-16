@@ -1,8 +1,8 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.7.11",
-  "description": "Adds HackBricks parts and mounts (family C, LF, L, T, TC, M, S, U) from Bricks, and fasteners and clips from Attach (screws, nuts, clips, lockers). Needs SolidCraft 0.60.",
+  "version": "0.8.0",
+  "description": "Adds HackBricks parts and mounts, fasteners, clips, and native module-1 spur gears (16, 32, 48, or 64 teeth; 4 mm thick). Single gears have HackBricks mounting holes; pairs are placed at the matching center distance. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
     "github": "github-cyprien/hackbricks-plugin"
@@ -31,6 +31,7 @@
       "solid.move",
       "appearance.assign",
       "sketch.create",
+      "sketch.line",
       "sketch.text",
       "sketch.finish",
       "solid.extrude",
@@ -932,8 +933,71 @@
         ]
       },
       {
+        "name": "gears",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Gears",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "teeth_a": {
+              "type": "integer",
+              "title": "Number of teeth",
+              "description": "The first gear uses module 1.",
+              "default": 16,
+              "enum": [
+                16,
+                32,
+                48,
+                64
+              ]
+            },
+            "paired": {
+              "type": "boolean",
+              "title": "Add a second gear",
+              "default": false
+            },
+            "teeth_b": {
+              "type": "integer",
+              "title": "Second gear teeth",
+              "description": "The second gear must have no more teeth than the first. The gears are stacked coaxially.",
+              "default": 16,
+              "enum": [
+                16,
+                32,
+                48,
+                64
+              ],
+              "x-solidcraft-visible-when": {
+                "field": "paired",
+                "eq": true
+              }
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the complete gear set in 8 mm steps if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Ext",
+            "label": "Gears"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Gears"
+          }
+        ]
+      },
+      {
         "name": "extensions",
         "effect": "edit",
+        "host_ui": false,
         "input_schema": {
           "type": "object",
           "title": "Extensions",
@@ -947,17 +1011,7 @@
             }
           }
         },
-        "slots": [
-          {
-            "kind": "ribbon",
-            "name": "HackBricks",
-            "label": "Ext"
-          },
-          {
-            "kind": "menu",
-            "name": "Ext"
-          }
-        ]
+        "slots": []
       },
       {
         "name": "part",
@@ -1401,6 +1455,13 @@
         ],
         "icon": "assets/icons/screw.svg",
         "label": "Attach"
+      },
+      {
+        "entries": [
+          "gears"
+        ],
+        "icon": "assets/icons/puzzle.svg",
+        "label": "Ext"
       }
     ]
   }

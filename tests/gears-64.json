@@ -1,0 +1,20 @@
+{
+  "entry": "gears",
+  "description": "A 64-tooth standalone gear accepts the largest size and has one body.",
+  "params": {
+    "teeth_a": 64,
+    "paired": false,
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "teeth_a": 64,
+        "teeth_b": null
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

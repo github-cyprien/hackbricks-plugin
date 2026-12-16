@@ -14,6 +14,9 @@ hardware directly in your SolidCraft document.
 - **Electronic board mounts:** Presets for popular boards, including the ESP32 DevKit, RC-522 RFID
   reader, Arduino Nano, Raspberry Pi Pico, LOLIN D1 mini, NodeMCU ESP8266, and a single button.
 - **Hardware:** Create screws, nuts, clips, and lockers.
+- **Gears:** Create native module-1 spur gears with 16, 32, 48, or 64 teeth, alone or in a pair.
+  Gears are 4 mm thick, with 8 mm-spaced HackBricks mounting holes on single gears. The native
+  tooth profile is a printable trapezoidal approximation.
 - **Custom dimensions:** Adjust part sizes and settings in the plugin dialog.
 - **Remembered settings:** Reuse the last settings for each part family or hardware type.
 - **Convenient placement:** Place generated parts beside existing bodies or at the origin.

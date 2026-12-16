@@ -1,0 +1,14 @@
+{
+  "entry": "gears",
+  "description": "The second gear cannot have more teeth than the first.",
+  "params": {
+    "teeth_a": 32,
+    "paired": true,
+    "teeth_b": 64,
+    "place_beside": false
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "must be no larger than the first gear"
+  }
+}

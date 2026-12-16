@@ -64,6 +64,12 @@ const MOUNT_TICK_WIDTH: f64 = 0.4;
 const MOUNT_TICK_DEPTH: f64 = 0.4;
 const MOUNT_TICK_HEIGHT: f64 = 2.4;
 
+#[derive(Clone, Copy)]
+enum GearHoles {
+    Center,
+    HackBricksPattern,
+}
+
 // The clips: three coaxial frusta along X, clipped to a thickness in Z, with a trapezoidal slot
 // through Z that is narrow at the closed (-X) end and wider at the open (+X) end.
 const CLIP_END: f64 = 2.2;
@@ -162,6 +168,7 @@ impl Guest for Plugin {
         let result = match operation {
             "part" => make_part(&params),
             "attach" => make_attach(&params),
+            "gears" => make_gears(&params),
             "extensions" => {
                 if flag(&params, "update_now", false)? {
                     update_plugin()
@@ -202,9 +209,275 @@ fn route_entry(entry: &str) -> Option<(&'static str, Option<&'static str>)> {
         "attach-locker" => ("attach", Some("locker")),
         "attach-clip-m4" => ("attach", Some("clip_m4")),
         "extensions" => ("extensions", None),
+        "gears" => ("gears", None),
         _ => return None,
     };
     Some(route)
+}
+
+/// Builds one HackBricks-sized gear, or a meshing pair, from native solids.
+fn make_gears(params: &Value) -> Result<String, PluginError> {
+    let preview = is_preview()?;
+    let teeth_a = gear_teeth(params, "teeth_a", 16)?;
+    let paired = flag(params, "paired", false)?;
+    let teeth_b = if paired {
+        Some(gear_teeth(params, "teeth_b", 16)?)
+    } else {
+        None
+    };
+    if teeth_b.is_some_and(|b| b > teeth_a) {
+        return Err(invalid("teeth_b", "must be no larger than the first gear"));
+    }
+    let place = flag(params, "place_beside", true)?;
+    let description = match teeth_b {
+        Some(b) => format!("{teeth_a}-{b}"),
+        None => teeth_a.to_string(),
+    };
+    let root = unique_body_name("Gear", &description)?;
+    let mut bodies = vec![root.clone()];
+    build_gear_body(
+        &root,
+        teeth_a,
+        if teeth_b.is_some() {
+            GearHoles::Center
+        } else {
+            GearHoles::HackBricksPattern
+        },
+        preview,
+    )?;
+    if let Some(b) = teeth_b {
+        let second = format!("{root} second");
+        build_gear_body(&second, b, GearHoles::Center, preview)?;
+        run(
+            "solid.move",
+            json!({"bodies": [second], "translate": [0.0, 0.0, 4.0]}),
+        )?;
+        bodies.push(second);
+    }
+    settle_bodies(
+        &bodies,
+        Settle {
+            place,
+            align_y: false,
+            ground_z: true,
+        },
+    )?;
+    let made = reply("component.from_bodies", json!({"bodies": bodies}))?;
+    if !made
+        .get("components")
+        .and_then(Value::as_array)
+        .is_some_and(|items| !items.is_empty())
+    {
+        return Err(invalid(
+            "component",
+            "the gears were not made into a component",
+        ));
+    }
+    Ok(
+        json!({"teeth_a": teeth_a, "teeth_b": teeth_b, "bodies": bodies, "component": root})
+            .to_string(),
+    )
+}
+
+fn gear_teeth(params: &Value, field: &str, default: u32) -> Result<u32, PluginError> {
+    let teeth = match params.get(field) {
+        None | Some(Value::Null) => default,
+        Some(Value::String(value)) => value
+            .parse::<u32>()
+            .map_err(|_| invalid(field, "must be 16, 32, 48 or 64"))?,
+        Some(Value::Number(value)) => value
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or_else(|| invalid(field, "must be 16, 32, 48 or 64"))?,
+        Some(_) => return Err(invalid(field, "must be 16, 32, 48 or 64")),
+    };
+    if ![16, 32, 48, 64].contains(&teeth) {
+        return Err(invalid(field, "must be 16, 32, 48 or 64"));
+    }
+    Ok(teeth)
+}
+
+/// Native module-1 spur gear with a polygonal involute profile; a pair gets a centre hole in each
+/// wheel and a standalone gets the SCAD HackBricks pattern.
+fn build_gear_body(
+    body: &str,
+    teeth: u32,
+    holes: GearHoles,
+    preview: bool,
+) -> Result<(), PluginError> {
+    const THICKNESS: f64 = 4.0;
+    let sketch = format!("{body} profile");
+    run("sketch.create", json!({"name": sketch, "plane": "XY"}))?;
+    let points = involute_gear_outline(teeth, preview);
+    run(
+        "sketch.line",
+        json!({"sketch": sketch, "points": points, "closed": true}),
+    )?;
+    run("sketch.finish", json!({}))?;
+    run(
+        "solid.extrude",
+        json!({
+            "sketch": sketch,
+            "profiles": [{"point": [0.0, 0.0]}],
+            "distance": THICKNESS,
+            "direction": "positive",
+            "body_name": body,
+            "name": format!("Create {teeth}-tooth gear"),
+        }),
+    )?;
+    let mut hole_positions = vec![(0.0, 0.0)];
+    if matches!(holes, GearHoles::HackBricksPattern) && !preview {
+        let offsets: &[f64] = match teeth {
+            16 => &[],
+            32 => &[8.0],
+            48 => &[8.0, 16.0],
+            _ => &[8.0, 16.0, 24.0],
+        };
+        hole_positions.extend(
+            offsets
+                .iter()
+                .flat_map(|d| [(*d, 0.0), (-*d, 0.0), (0.0, *d), (0.0, -*d)]),
+        );
+    }
+    for (x, y) in hole_positions {
+        run(
+            "solid.cone",
+            json!({
+                "radius": 3.4, "top_radius": 2.6, "height": THICKNESS / 2.0,
+                "base": [x, y, 0.0], "axis": "Z", "operation": "cut", "targets": [body],
+            }),
+        )?;
+        run(
+            "solid.cone",
+            json!({
+                "radius": 2.6, "top_radius": 3.4, "height": THICKNESS / 2.0,
+                "base": [x, y, THICKNESS / 2.0], "axis": "Z", "operation": "cut", "targets": [body],
+            }),
+        )?;
+    }
+    Ok(())
+}
+
+/// Samples a module-1 involute outline into one closed sketch polyline. Short root and tip arcs
+/// soften the transitions while the flank samples follow the involute from the base circle.
+fn involute_gear_outline(teeth: u32, preview: bool) -> Vec<[f64; 2]> {
+    let count = teeth as usize;
+    let pitch_radius = teeth as f64 / 2.0;
+    let root_radius = pitch_radius - 1.25;
+    let outer_radius = pitch_radius + 1.0;
+    let pressure = 20.0_f64.to_radians();
+    let base_radius = pitch_radius * pressure.cos();
+    let half_pitch = std::f64::consts::PI / teeth as f64;
+    let pitch_half_thickness = std::f64::consts::PI / (2.0 * teeth as f64);
+    let involute_pressure = pressure.tan() - pressure;
+    let base_half_width = base_radius * (pitch_half_thickness + involute_pressure);
+    let root_half_width = 1.1;
+    let flank_segments = if preview { 2 } else { 6 };
+    let root_arc_segments = if preview { 1 } else { 4 };
+    let tip_arc_segments = if preview { 1 } else { 4 };
+    let mut outline = Vec::with_capacity(
+        count * (flank_segments * 2 + root_arc_segments * 2 + tip_arc_segments + 2),
+    );
+
+    for tooth in 0..count {
+        let center = std::f64::consts::TAU * tooth as f64 / teeth as f64;
+        let valley_angle = center - half_pitch;
+        outline.push(polar_point(root_radius, valley_angle));
+
+        let root_half_angle = (root_half_width / root_radius).atan();
+        for sample in 1..=root_arc_segments {
+            let f = sample as f64 / root_arc_segments as f64;
+            outline.push(polar_point(
+                root_radius,
+                valley_angle + f * (half_pitch - root_half_angle),
+            ));
+        }
+
+        for sample in 0..=flank_segments {
+            let r =
+                root_radius + (outer_radius - root_radius) * sample as f64 / flank_segments as f64;
+            let half_width = involute_half_width(
+                r,
+                root_radius,
+                base_radius,
+                root_half_width,
+                base_half_width,
+                pitch_half_thickness,
+                involute_pressure,
+            );
+            if sample == 0 {
+                continue;
+            }
+            outline.push(polar_point(r, center - (half_width / r).atan()));
+        }
+
+        let tip_half_width = involute_half_width(
+            outer_radius,
+            root_radius,
+            base_radius,
+            root_half_width,
+            base_half_width,
+            pitch_half_thickness,
+            involute_pressure,
+        );
+        let tip_left = center - (tip_half_width / outer_radius).atan();
+        let tip_right = center + (tip_half_width / outer_radius).atan();
+        for sample in 1..=tip_arc_segments {
+            let f = sample as f64 / tip_arc_segments as f64;
+            outline.push(polar_point(
+                outer_radius,
+                tip_left + f * (tip_right - tip_left),
+            ));
+        }
+
+        for sample in (0..flank_segments).rev() {
+            let r =
+                root_radius + (outer_radius - root_radius) * sample as f64 / flank_segments as f64;
+            let half_width = involute_half_width(
+                r,
+                root_radius,
+                base_radius,
+                root_half_width,
+                base_half_width,
+                pitch_half_thickness,
+                involute_pressure,
+            );
+            outline.push(polar_point(r, center + (half_width / r).atan()));
+        }
+
+        let right_root_angle = center + root_half_angle;
+        // The end of this arc lands exactly on the next tooth's `valley_angle`; leave that
+        // endpoint to the next iteration so the closed polyline has no zero-length segment.
+        for sample in 1..root_arc_segments {
+            let f = sample as f64 / root_arc_segments as f64;
+            outline.push(polar_point(
+                root_radius,
+                right_root_angle + f * (half_pitch - root_half_angle),
+            ));
+        }
+    }
+    outline
+}
+
+fn involute_half_width(
+    radius: f64,
+    root_radius: f64,
+    base_radius: f64,
+    root_half_width: f64,
+    base_half_width: f64,
+    pitch_half_thickness: f64,
+    involute_pressure: f64,
+) -> f64 {
+    if radius < base_radius {
+        let t = (radius - root_radius) / (base_radius - root_radius);
+        return root_half_width + t * (base_half_width - root_half_width);
+    }
+    let alpha = (base_radius / radius).acos();
+    radius * (pitch_half_thickness + involute_pressure - (alpha.tan() - alpha))
+}
+
+fn polar_point(radius: f64, angle: f64) -> [f64; 2] {
+    [radius * angle.cos(), radius * angle.sin()]
 }
 
 /// Checks the latest GitHub release and replaces this plugin in place when it is newer.
