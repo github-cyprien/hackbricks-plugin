@@ -169,6 +169,7 @@ impl Guest for Plugin {
             "part" => make_part(&params),
             "attach" => make_attach(&params),
             "gears" => make_gears(&params),
+            "spring" => make_spring(&params),
             "extensions" => {
                 if flag(&params, "update_now", false)? {
                     update_plugin()
@@ -210,9 +211,104 @@ fn route_entry(entry: &str) -> Option<(&'static str, Option<&'static str>)> {
         "attach-clip-m4" => ("attach", Some("clip_m4")),
         "extensions" => ("extensions", None),
         "gears" => ("gears", None),
+        "spring" => ("spring", None),
         _ => return None,
     };
     Some(route)
+}
+
+/// Builds an upright HackBricks spring between two rows of standard bricks.
+fn make_spring(params: &Value) -> Result<String, PluginError> {
+    let before = count_range(params, "before", 2, 1, 30)?;
+    let spring = count_range(params, "spring_length", 3, 1, 30)?;
+    let after = count_range(params, "after", 2, 1, 30)?;
+    let place = flag(params, "place_beside", true)?;
+    let preview = is_preview()?;
+    let total = before + spring + after;
+    let centre_y = (total as f64 - 1.0) * BRICK_SIZE / 2.0;
+    let description = format!("{before}-{spring}-{after}");
+    let body = unique_body_name("Spring", &description)?;
+    let before_body = body.clone();
+    let after_body = format!("{body}__after");
+    let wave_body = format!("{body}__flexure");
+
+    let before_plan: Vec<(i64, i64)> = (0..before as i64).map(|y| (0, y)).collect();
+    build_layer(&before_body, &before_plan, 0, [0.0, centre_y, 0.0], preview)?;
+    let after_plan: Vec<(i64, i64)> = (before + spring..total).map(|y| (0, y as i64)).collect();
+    build_layer(&after_body, &after_plan, 0, [0.0, centre_y, 0.0], preview)?;
+
+    const AMPLITUDE: f64 = 3.6;
+    const STRIP_WIDTH: f64 = 0.8;
+    const ANCHOR_DEPTH: f64 = 1.5;
+    let span = spring as f64 * BRICK_SIZE;
+    let start_y = before as f64 * BRICK_SIZE - centre_y - BRICK_SIZE / 2.0;
+    let path_span = span + 2.0 * ANCHOR_DEPTH;
+    let samples = spring as usize * 64 + 24;
+    let mut side_a = Vec::with_capacity(samples + 1);
+    let mut side_b = Vec::with_capacity(samples + 1);
+    for i in 0..=samples {
+        let y = -ANCHOR_DEPTH + path_span * i as f64 / samples as f64;
+        let angle = std::f64::consts::FRAC_PI_2 * y;
+        let x = AMPLITUDE * angle.sin();
+        let dx_dy = AMPLITUDE * std::f64::consts::FRAC_PI_2 * angle.cos();
+        let norm = (1.0 + dx_dy * dx_dy).sqrt();
+        let nx = 1.0 / norm;
+        let ny = -dx_dy / norm;
+        let r = STRIP_WIDTH / 2.0;
+        side_a.push([x + nx * r, start_y + y + ny * r]);
+        side_b.push([x - nx * r, start_y + y - ny * r]);
+    }
+    let mut outline = side_a;
+    outline.extend(side_b.into_iter().rev());
+
+    let sketch = unique_feature_name(&format!("{wave_body} profile"))?;
+    run(
+        "sketch.create",
+        json!({
+            "name": sketch,
+            "plane": {
+                "origin": [0.0, 0.0, -BRICK_HEIGHT / 2.0],
+                "x_dir": [1.0, 0.0, 0.0],
+                "y_dir": [0.0, 1.0, 0.0]
+            }
+        }),
+    )?;
+    run(
+        "sketch.line",
+        json!({"sketch": sketch, "points": outline, "closed": true}),
+    )?;
+    run("sketch.finish", json!({}))?;
+    run(
+        "solid.extrude",
+        json!({
+            "sketch": sketch,
+            "profiles": [{"point": [0.0, start_y + span / 2.0]}],
+            "distance": BRICK_HEIGHT,
+            "direction": "positive",
+            "body_name": wave_body,
+            "name": format!("Create {wave_body}"),
+        }),
+    )?;
+    join(&before_body, &[after_body.as_str(), wave_body.as_str()])?;
+    let offset = into_component(
+        &body,
+        Settle {
+            place,
+            align_y: true,
+            ground_z: true,
+        },
+    )?;
+    Ok(json!({
+        "family": "SP",
+        "size": [before, spring, after],
+        "bricks": before + after,
+        "spring_length": spring,
+        "preview": preview,
+        "body": body,
+        "component": body,
+        "offset": offset,
+    })
+    .to_string())
 }
 
 /// Builds one HackBricks-sized gear, or a meshing pair, from native solids.
@@ -3071,6 +3167,39 @@ fn unique_body_name(family: &str, dims: &str) -> Result<String, PluginError> {
     let base = format!("HackBrick {family} {dims}");
     if !used.contains(&base.as_str()) {
         return Ok(base);
+    }
+    let mut index = 0u32;
+    loop {
+        let name = format!("{base}{}", suffix(index));
+        if !used.contains(&name.as_str()) {
+            return Ok(name);
+        }
+        index += 1;
+    }
+}
+
+/// Returns an unused timeline feature name, including sketches left behind by repeated previews.
+fn unique_feature_name(base: &str) -> Result<String, PluginError> {
+    let document = reply(
+        "document.inspect",
+        json!({
+            "bodies": false,
+            "measure": false,
+            "timeline": "summary",
+        }),
+    )?;
+    let used: Vec<&str> = document
+        .get("timeline")
+        .and_then(Value::as_array)
+        .map(|features| {
+            features
+                .iter()
+                .filter_map(|feature| feature.get("name").and_then(Value::as_str))
+                .collect()
+        })
+        .unwrap_or_default();
+    if !used.contains(&base) {
+        return Ok(base.to_owned());
     }
     let mut index = 0u32;
     loop {

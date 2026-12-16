@@ -17,6 +17,9 @@ hardware directly in your SolidCraft document.
 - **Gears:** Create native module-1 spur gears with 16, 32, 48, or 64 teeth, alone or in a pair.
   Gears are 4 mm thick, with 8 mm-spaced HackBricks mounting holes on single gears. The native
   tooth profile is a printable trapezoidal approximation.
+- **Spring:** Create a flexible sinusoidal section between two rows of standard HackBricks. Set the
+  number of end cubes and the spring length in 8 mm modules. The spring follows a 7.2 mm wave and
+  is 4 mm thick.
 - **Custom dimensions:** Adjust part sizes and settings in the plugin dialog.
 - **Remembered settings:** Reuse the last settings for each part family or hardware type.
 - **Convenient placement:** Place generated parts beside existing bodies or at the origin.

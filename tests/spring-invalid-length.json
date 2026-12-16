@@ -1,0 +1,13 @@
+{
+  "entry": "spring",
+  "description": "Rejects a zero-length end segment.",
+  "params": {
+    "before": 0,
+    "spring_length": 3,
+    "after": 2
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "must be a whole number from 1 to 30"
+  }
+}

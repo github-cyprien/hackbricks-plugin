@@ -1,0 +1,23 @@
+{
+  "entry": "spring",
+  "description": "Builds the default spring with two end cubes on each side and a three-module sinusoidal flexure.",
+  "params": {
+    "before": 2,
+    "spring_length": 3,
+    "after": 2,
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "SP",
+        "size": [2, 3, 2],
+        "bricks": 4,
+        "spring_length": 3
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

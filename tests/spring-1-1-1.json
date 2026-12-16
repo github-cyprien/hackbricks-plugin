@@ -1,0 +1,23 @@
+{
+  "entry": "spring",
+  "description": "Builds the minimum supported spring dimensions.",
+  "params": {
+    "before": 1,
+    "spring_length": 1,
+    "after": 1,
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "family": "SP",
+        "size": [1, 1, 1],
+        "bricks": 2,
+        "spring_length": 1
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

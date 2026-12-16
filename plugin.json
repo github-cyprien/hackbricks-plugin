@@ -2,7 +2,7 @@
   "id": "hackbricks",
   "name": "HackBricks",
   "version": "0.8.4",
-  "description": "Adds HackBricks parts and mounts, fasteners, clips, and native module-1 spur gears (16, 32, 48, or 64 teeth; 4 mm thick). Single gears have HackBricks mounting holes; pairs are placed at the matching center distance. Needs SolidCraft 0.60.",
+  "description": "Adds HackBricks parts and mounts, fasteners, clips, flexible springs, and native module-1 spur gears (16, 32, 48, or 64 teeth; 4 mm thick). Single gears have mounting holes; pairs use matching center distance. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
     "github": "github-cyprien/hackbricks-plugin"
@@ -995,6 +995,59 @@
         ]
       },
       {
+        "name": "spring",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Spring",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "before": {
+              "type": "integer",
+              "title": "Cubes before",
+              "description": "Standard HackBricks along the first end.",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "spring_length": {
+              "type": "integer",
+              "title": "Spring length",
+              "description": "Length of the flexible sinusoidal section in 8 mm modules.",
+              "default": 3,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "after": {
+              "type": "integer",
+              "title": "Cubes after",
+              "description": "Standard HackBricks along the second end.",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Ext",
+            "label": "Spring"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Spring"
+          }
+        ]
+      },
+      {
         "name": "extensions",
         "effect": "edit",
         "host_ui": false,
@@ -1458,7 +1511,8 @@
       },
       {
         "entries": [
-          "gears"
+          "gears",
+          "spring"
         ],
         "icon": "assets/icons/puzzle.svg",
         "label": "Ext"
