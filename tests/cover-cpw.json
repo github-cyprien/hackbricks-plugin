@@ -1,0 +1,25 @@
+{
+  "entry": "cover",
+  "description": "Builds a raised-edge cover plate with four hourglass-hole corner bricks.",
+  "params": {
+    "cover_type": "CPW",
+    "length": 5,
+    "width": 4,
+    "wall_thickness": 2,
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "cover_type": "CPW",
+        "length": 5,
+        "width": 4,
+        "height": null,
+        "wall_thickness_mm": 2
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

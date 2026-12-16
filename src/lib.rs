@@ -170,6 +170,7 @@ impl Guest for Plugin {
             "attach" => make_attach(&params),
             "gears" => make_gears(&params),
             "spring" => make_spring(&params),
+            "cover" => make_cover(&params),
             "extensions" => {
                 if flag(&params, "update_now", false)? {
                     update_plugin()
@@ -212,6 +213,7 @@ fn route_entry(entry: &str) -> Option<(&'static str, Option<&'static str>)> {
         "extensions" => ("extensions", None),
         "gears" => ("gears", None),
         "spring" => ("spring", None),
+        "cover" => ("cover", None),
         _ => return None,
     };
     Some(route)
@@ -309,6 +311,334 @@ fn make_spring(params: &Value) -> Result<String, PluginError> {
         "offset": offset,
     })
     .to_string())
+}
+
+/// Builds one of the four cover styles shown in the Ext selector.
+fn make_cover(params: &Value) -> Result<String, PluginError> {
+    let cover_type = params
+        .get("cover_type")
+        .and_then(Value::as_str)
+        .unwrap_or("CPC")
+        .to_ascii_uppercase();
+    if !["CPC", "CP", "CPV", "CPW"].contains(&cover_type.as_str()) {
+        return Err(invalid("cover_type", "must be CPC, CP, CPV or CPW"));
+    }
+    let length = count_range(params, "length", 5, 2, MAX_PER_SIDE)?;
+    let width = count_range(params, "width", 4, 2, MAX_PER_SIDE)?;
+    let wall = number(params, "wall_thickness", 2.0, 0.4, 7.5)?;
+    let height = if cover_type == "CPC" {
+        count_range(params, "height", 3, 2, MAX_PER_SIDE)?
+    } else {
+        0
+    };
+    let place = flag(params, "place_beside", true)?;
+    let preview = is_preview()?;
+    let width_mm = width as f64 * BRICK_SIZE;
+    let length_mm = length as f64 * BRICK_SIZE;
+    let height_mm = height as f64 * BRICK_SIZE;
+    let dimensions = if cover_type == "CPC" {
+        format!(
+            "{cover_type}-{length}x{width}x{height}-{}",
+            millimetres(wall)
+        )
+    } else {
+        format!("{cover_type}-{length}x{width}-{}", millimetres(wall))
+    };
+    let body = unique_body_name("Cover", &dimensions)?;
+    let mut tools = Vec::new();
+
+    match cover_type.as_str() {
+        "CPC" => build_cover_box(
+            &body, length_mm, width_mm, height_mm, wall, &mut tools, preview,
+        )?,
+        "CP" => {
+            build_cover_plate(&body, width_mm, length_mm, wall, true)?;
+            add_cover_corners(&body, width_mm, length_mm, preview, &mut tools)?;
+        }
+        "CPV" => {
+            build_cover_plate(&body, width_mm, length_mm, wall, true)?;
+            for (index, (x, y)) in cover_corners(width_mm, length_mm).into_iter().enumerate() {
+                let support = format!("{body}__vertical_corner{index}");
+                build_cover_brick_x(
+                    &support,
+                    [
+                        x.signum() * (width_mm / 2.0 - BRICK_HEIGHT / 2.0),
+                        y,
+                        BRICK_SIZE / 2.0,
+                    ],
+                    preview,
+                )?;
+                tools.push(support);
+            }
+        }
+        "CPW" => {
+            build_cover_plate(&body, width_mm, length_mm, wall, true)?;
+            add_cover_corners(&body, width_mm, length_mm, preview, &mut tools)?;
+            add_cover_wall(
+                &format!("{body}__wall"),
+                width_mm,
+                length_mm,
+                wall,
+                BRICK_HEIGHT,
+                &mut tools,
+            )?;
+        }
+        _ => unreachable!("cover_type is validated"),
+    }
+
+    join_cover_tools(&body, &tools)?;
+    let offset = into_component(
+        &body,
+        Settle {
+            place,
+            align_y: true,
+            ground_z: true,
+        },
+    )?;
+    Ok(json!({
+        "cover_type": cover_type,
+        "length": length,
+        "width": width,
+        "height": if height == 0 { Value::Null } else { json!(height) },
+        "wall_thickness_mm": wall,
+        "body": body,
+        "component": body,
+        "preview": preview,
+        "offset": offset,
+    })
+    .to_string())
+}
+
+/// The CP, CPV and CPW floor has four open 8 mm corner pockets for its corner fittings.
+fn build_cover_plate(
+    body: &str,
+    width: f64,
+    length: f64,
+    thickness: f64,
+    open_corners: bool,
+) -> Result<(), PluginError> {
+    cover_box(body, width, length, thickness, [0.0, 0.0, thickness / 2.0])?;
+    if open_corners {
+        let mut cutters = Vec::new();
+        for (index, (x, y)) in cover_corners(width, length).into_iter().enumerate() {
+            let cutter = format!("{body}__floor_corner_cut{index}");
+            cover_box(
+                &cutter,
+                BRICK_SIZE,
+                BRICK_SIZE,
+                thickness + 2.0,
+                [x, y, thickness / 2.0],
+            )?;
+            cutters.push(cutter);
+        }
+        cut(body, &cutters)?;
+    }
+    Ok(())
+}
+
+/// The four standard flat corner bricks of CP and CPW.
+fn add_cover_corners(
+    body: &str,
+    width: f64,
+    length: f64,
+    preview: bool,
+    tools: &mut Vec<String>,
+) -> Result<(), PluginError> {
+    for (index, (x, y)) in cover_corners(width, length).into_iter().enumerate() {
+        let corner = format!("{body}__corner{index}");
+        brick_up(&corner, [x, y, 0.0], preview)?;
+        tools.push(corner);
+    }
+    Ok(())
+}
+
+/// Adds the open-top CPC walls and their four horizontal-axis corner fittings.
+fn build_cover_box(
+    body: &str,
+    width: f64,
+    length: f64,
+    height: f64,
+    wall: f64,
+    tools: &mut Vec<String>,
+    preview: bool,
+) -> Result<(), PluginError> {
+    cover_box(body, width, length, wall, [0.0, 0.0, wall / 2.0])?;
+    let full_height = height;
+    let side_lower_height = (height - BRICK_SIZE).max(0.0);
+    for (side, sign) in [("left", -1.0), ("right", 1.0)] {
+        add_cover_box_piece(
+            &format!("{body}__{side}_lower"),
+            wall,
+            length,
+            side_lower_height,
+            [
+                sign * (width / 2.0 - wall / 2.0),
+                0.0,
+                side_lower_height / 2.0,
+            ],
+            tools,
+        )?;
+        let upper_length = length - 2.0 * BRICK_SIZE;
+        if upper_length > 0.0 {
+            add_cover_box_piece(
+                &format!("{body}__{side}_upper"),
+                wall,
+                upper_length,
+                BRICK_SIZE,
+                [
+                    sign * (width / 2.0 - wall / 2.0),
+                    0.0,
+                    height - BRICK_SIZE / 2.0,
+                ],
+                tools,
+            )?;
+        }
+    }
+    for (side, sign) in [("front", -1.0), ("back", 1.0)] {
+        add_cover_box_piece(
+            &format!("{body}__{side}"),
+            width,
+            wall,
+            full_height,
+            [0.0, sign * (length / 2.0 - wall / 2.0), height / 2.0],
+            tools,
+        )?;
+    }
+    for (index, (x, y)) in cover_corners(width, length).into_iter().enumerate() {
+        let support = format!("{body}__top_corner{index}");
+        build_cover_brick_x(
+            &support,
+            [x.signum() * (width / 2.0 - 2.0), y, height - 4.0],
+            preview,
+        )?;
+        tools.push(support);
+    }
+    Ok(())
+}
+
+/// Adds the four short perimeter walls used by CPW.
+fn add_cover_wall(
+    prefix: &str,
+    width: f64,
+    length: f64,
+    thickness: f64,
+    wall_height: f64,
+    tools: &mut Vec<String>,
+) -> Result<(), PluginError> {
+    for (index, (x, y, dx, dy)) in [
+        (-width / 2.0 + thickness / 2.0, 0.0, thickness, length),
+        (width / 2.0 - thickness / 2.0, 0.0, thickness, length),
+        (
+            0.0,
+            -length / 2.0 + thickness / 2.0,
+            width - 2.0 * thickness,
+            thickness,
+        ),
+        (
+            0.0,
+            length / 2.0 - thickness / 2.0,
+            width - 2.0 * thickness,
+            thickness,
+        ),
+    ]
+    .iter()
+    .enumerate()
+    {
+        add_cover_box_piece(
+            &format!("{prefix}{index}"),
+            *dx,
+            *dy,
+            wall_height,
+            [*x, *y, wall_height / 2.0],
+            tools,
+        )?;
+    }
+    Ok(())
+}
+
+/// A HackBricks corner fitting stood vertically, with its hourglass hole along X.
+fn build_cover_brick_x(body: &str, center: [f64; 3], preview: bool) -> Result<(), PluginError> {
+    cover_box(body, BRICK_HEIGHT, BRICK_SIZE, BRICK_SIZE, center)?;
+    if preview {
+        run(
+            "solid.cylinder",
+            json!({
+                "radius": 2.6,
+                "height": BRICK_HEIGHT + 2.0,
+                "base": [center[0] - BRICK_HEIGHT / 2.0 - 1.0, center[1], center[2]],
+                "axis": X,
+                "operation": "cut",
+                "targets": [body],
+            }),
+        )?;
+    } else {
+        for (x, radius, top_radius) in [
+            (center[0] - BRICK_HEIGHT / 2.0, 3.4, 2.6),
+            (center[0], 2.6, 3.4),
+        ]
+        .iter()
+        {
+            run(
+                "solid.cone",
+                json!({
+                    "radius": radius,
+                    "top_radius": top_radius,
+                    "height": BRICK_HEIGHT / 2.0,
+                    "base": [x, center[1], center[2]],
+                    "axis": X,
+                    "operation": "cut",
+                    "targets": [body],
+                }),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn add_cover_box_piece(
+    name: &str,
+    x_length: f64,
+    y_length: f64,
+    height: f64,
+    center: [f64; 3],
+    tools: &mut Vec<String>,
+) -> Result<(), PluginError> {
+    if height <= 0.0 || x_length <= 0.0 || y_length <= 0.0 {
+        return Ok(());
+    }
+    cover_box(name, x_length, y_length, height, center)?;
+    tools.push(name.to_owned());
+    Ok(())
+}
+
+fn cover_box(
+    body: &str,
+    x_length: f64,
+    y_length: f64,
+    height: f64,
+    center: [f64; 3],
+) -> Result<(), PluginError> {
+    run(
+        "solid.box",
+        json!({
+            "length": x_length,
+            "width": y_length,
+            "height": height,
+            "center": center,
+            "body_name": body,
+        }),
+    )
+}
+
+fn join_cover_tools(body: &str, tools: &[String]) -> Result<(), PluginError> {
+    let refs: Vec<&str> = tools.iter().map(String::as_str).collect();
+    join(body, &refs)
+}
+
+fn cover_corners(width: f64, length: f64) -> [(f64, f64); 4] {
+    let x = width / 2.0 - BRICK_SIZE / 2.0;
+    let y = length / 2.0 - BRICK_SIZE / 2.0;
+    [(-x, -y), (x, -y), (-x, y), (x, y)]
 }
 
 /// Builds one HackBricks-sized gear, or a meshing pair, from native solids.

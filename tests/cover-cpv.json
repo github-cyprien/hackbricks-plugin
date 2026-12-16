@@ -1,0 +1,25 @@
+{
+  "entry": "cover",
+  "description": "Builds a cover plate with four vertical corner fittings and horizontal holes.",
+  "params": {
+    "cover_type": "CPV",
+    "length": 5,
+    "width": 4,
+    "wall_thickness": 2,
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "cover_type": "CPV",
+        "length": 5,
+        "width": 4,
+        "height": null,
+        "wall_thickness_mm": 2
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

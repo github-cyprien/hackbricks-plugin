@@ -20,6 +20,9 @@ hardware directly in your SolidCraft document.
 - **Spring:** Create a flexible sinusoidal section between two rows of standard HackBricks. Set the
   number of end cubes and the spring length in 8 mm modules. The spring follows a 7.2 mm wave and
   is 4 mm thick.
+- **Covers:** Choose a box (CPC), flat cover plate (CP), vertical corner plate (CPV), or raised-edge
+  cover (CPW), each with an image preview. Length and width are set in 8 mm modules; wall thickness
+  is in millimetres. The box also has a configurable height in 8 mm modules.
 - **Custom dimensions:** Adjust part sizes and settings in the plugin dialog.
 - **Remembered settings:** Reuse the last settings for each part family or hardware type.
 - **Convenient placement:** Place generated parts beside existing bodies or at the origin.

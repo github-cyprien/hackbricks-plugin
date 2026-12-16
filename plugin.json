@@ -2,7 +2,7 @@
   "id": "hackbricks",
   "name": "HackBricks",
   "version": "0.8.4",
-  "description": "Adds HackBricks parts and mounts, fasteners, clips, flexible springs, and native module-1 spur gears (16, 32, 48, or 64 teeth; 4 mm thick). Single gears have mounting holes; pairs use matching center distance. Needs SolidCraft 0.60.",
+  "description": "Adds HackBricks parts, mounts, hardware, flexible springs, four customizable covers, and native module-1 spur gears (16–64 teeth; 4 mm thick). Single gears have mounting holes; pairs use matching center distance. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
     "github": "github-cyprien/hackbricks-plugin"
@@ -1048,6 +1048,99 @@
         ]
       },
       {
+        "name": "cover",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "title": "Cover",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "cover_type": {
+              "type": "string",
+              "title": "Type",
+              "default": "CPC",
+              "oneOf": [
+                {
+                  "const": "CPC",
+                  "title": "Box (CPC)",
+                  "x-solidcraft-image": "assets/covers/CPC.png"
+                },
+                {
+                  "const": "CP",
+                  "title": "Cover plate (CP)",
+                  "x-solidcraft-image": "assets/covers/CP.png"
+                },
+                {
+                  "const": "CPV",
+                  "title": "Cover plate vert (CPV)",
+                  "x-solidcraft-image": "assets/covers/CPV.png"
+                },
+                {
+                  "const": "CPW",
+                  "title": "Cover (CPW)",
+                  "x-solidcraft-image": "assets/covers/CPW.png"
+                }
+              ]
+            },
+            "length": {
+              "type": "integer",
+              "title": "Length",
+              "description": "Overall length in 8 mm modules.",
+              "default": 5,
+              "minimum": 2,
+              "maximum": 30
+            },
+            "width": {
+              "type": "integer",
+              "title": "Width",
+              "description": "Overall width in 8 mm modules.",
+              "default": 4,
+              "minimum": 2,
+              "maximum": 30
+            },
+            "height": {
+              "type": "integer",
+              "title": "Height",
+              "description": "Box wall height in 8 mm modules.",
+              "default": 3,
+              "minimum": 2,
+              "maximum": 30,
+              "x-solidcraft-visible-when": {
+                "field": "cover_type",
+                "eq": "CPC"
+              }
+            },
+            "wall_thickness": {
+              "type": "number",
+              "title": "Wall thickness",
+              "description": "Floor and wall thickness.",
+              "unit": "mm",
+              "default": 2,
+              "minimum": 0.4,
+              "maximum": 7.5
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the part in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Ext",
+            "label": "Cover"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Cover"
+          }
+        ]
+      },
+      {
         "name": "extensions",
         "effect": "edit",
         "host_ui": false,
@@ -1512,7 +1605,8 @@
       {
         "entries": [
           "gears",
-          "spring"
+          "spring",
+          "cover"
         ],
         "icon": "assets/icons/puzzle.svg",
         "label": "Ext"
