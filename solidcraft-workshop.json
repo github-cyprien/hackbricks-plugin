@@ -3,7 +3,7 @@
   "id": "hackbricks",
   "name": "HackBricks",
   "kind": "plugin",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "licence": "GPL-3.0",
   "min_app_version": "0.64.0",
   "summary": "Easy-to-print HackBricks parts and electronic board mounts for rapid prototyping.",
