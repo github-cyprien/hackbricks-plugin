@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "Adds HackBricks parts, mounts, hardware, flexible springs, four customizable covers, and native module-1 spur gears (16–64 teeth; 4 mm thick). Single gears have mounting holes; pairs use matching center distance. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
