@@ -2,9 +2,9 @@
   "entry": "gears",
   "description": "The second gear cannot have more teeth than the first.",
   "params": {
-    "teeth_a": 32,
+    "teeth_a": "32",
     "paired": true,
-    "teeth_b": 64,
+    "teeth_b": "64",
     "place_beside": false
   },
   "expect": {

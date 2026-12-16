@@ -2,9 +2,9 @@
   "entry": "gears",
   "description": "A 64/64 pair accepts maximum tooth counts and creates two gear bodies.",
   "params": {
-    "teeth_a": 64,
+    "teeth_a": "64",
     "paired": true,
-    "teeth_b": 64,
+    "teeth_b": "64",
     "place_beside": false
   },
   "expect": {

@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Adds HackBricks parts and mounts, fasteners, clips, and native module-1 spur gears (16, 32, 48, or 64 teeth; 4 mm thick). Single gears have HackBricks mounting holes; pairs are placed at the matching center distance. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -935,22 +935,21 @@
       {
         "name": "gears",
         "effect": "edit",
-        "dialog_hook": true,
         "input_schema": {
           "type": "object",
           "title": "Gears",
           "x-solidcraft-field-order": "declared",
           "properties": {
             "teeth_a": {
-              "type": "integer",
+              "type": "string",
               "title": "Number of teeth",
               "description": "The first gear uses module 1.",
-              "default": 16,
+              "default": "16",
               "enum": [
-                16,
-                32,
-                48,
-                64
+                "16",
+                "32",
+                "48",
+                "64"
               ]
             },
             "paired": {
@@ -959,15 +958,15 @@
               "default": false
             },
             "teeth_b": {
-              "type": "integer",
+              "type": "string",
               "title": "Second gear teeth",
               "description": "The second gear must have no more teeth than the first. The gears are stacked coaxially.",
-              "default": 16,
+              "default": "16",
               "enum": [
-                16,
-                32,
-                48,
-                64
+                "16",
+                "32",
+                "48",
+                "64"
               ],
               "x-solidcraft-visible-when": {
                 "field": "paired",

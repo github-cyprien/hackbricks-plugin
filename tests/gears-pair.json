@@ -2,9 +2,9 @@
   "entry": "gears",
   "description": "A 32/16-tooth pair stacks two gears and gives each a center hole.",
   "params": {
-    "teeth_a": 32,
+    "teeth_a": "32",
     "paired": true,
-    "teeth_b": 16,
+    "teeth_b": "16",
     "place_beside": false
   },
   "expect": {
