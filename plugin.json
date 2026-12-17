@@ -1559,7 +1559,7 @@
           "brick-s",
           "brick-u"
         ],
-        "icon": "assets/logo.svg",
+        "icon": "assets/icons/bricks.svg",
         "label": "Bricks"
       },
       {
