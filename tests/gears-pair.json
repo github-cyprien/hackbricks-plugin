@@ -1,6 +1,6 @@
 {
   "entry": "gears",
-  "description": "A 32/16-tooth pair stacks two gears and gives each a center hole.",
+  "description": "A 32/16-tooth pair fuses two coaxial gears into one body.",
   "params": {
     "teeth_a": "32",
     "paired": true,
@@ -15,7 +15,7 @@
       }
     },
     "model": {
-      "body_count": 2
+      "body_count": 1
     }
   }
 }

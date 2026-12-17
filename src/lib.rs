@@ -649,7 +649,7 @@ fn make_gears(params: &Value) -> Result<String, PluginError> {
         None => teeth_a.to_string(),
     };
     let root = unique_body_name("Gear", &description)?;
-    let mut bodies = vec![root.clone()];
+    let bodies = vec![root.clone()];
     build_gear_body(
         &root,
         teeth_a,
@@ -667,7 +667,7 @@ fn make_gears(params: &Value) -> Result<String, PluginError> {
             "solid.move",
             json!({"bodies": [second], "translate": [0.0, 0.0, 4.0]}),
         )?;
-        bodies.push(second);
+        join(&root, &[second.as_str()])?;
     }
     settle_bodies(
         &bodies,

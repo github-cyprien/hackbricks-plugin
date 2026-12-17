@@ -958,7 +958,7 @@
             "teeth_b": {
               "type": "string",
               "title": "Second gear teeth",
-              "description": "The second gear must have no more teeth than the first. The gears are stacked coaxially.",
+              "description": "The second gear must have no more teeth than the first. It is fused above the first gear into one body.",
               "default": "16",
               "enum": [
                 "16",
