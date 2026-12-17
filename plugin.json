@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "description": "Adds HackBricks parts, mounts, hardware, flexible springs, four customizable covers, and native module-1 spur gears (16–64 teeth; 4 mm thick). Single gears have mounting holes; pairs use matching center distance. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -34,9 +34,7 @@
       "sketch.line",
       "sketch.text",
       "sketch.finish",
-      "solid.extrude",
-      "plugin.list",
-      "plugin.install"
+      "solid.extrude"
     ],
     "entries": [
       {
@@ -1141,25 +1139,6 @@
         ]
       },
       {
-        "name": "extensions",
-        "effect": "edit",
-        "host_ui": false,
-        "input_schema": {
-          "type": "object",
-          "title": "Extensions",
-          "x-solidcraft-icon": "assets/icons/puzzle.svg",
-          "properties": {
-            "update_now": {
-              "type": "boolean",
-              "title": "Check for and install the latest release",
-              "description": "Downloads the latest HackBricks release from the configured GitHub repository and replaces this plugin in place.",
-              "default": false
-            }
-          }
-        },
-        "slots": []
-      },
-      {
         "name": "part",
         "effect": "edit",
         "dialog_hook": true,
@@ -1567,11 +1546,6 @@
       "fuel": 1000000000,
       "memory_mib": 64,
       "deadline_ms": 30000
-    },
-    "permissions": {
-      "command_groups": [
-        "plugin"
-      ]
     },
     "ribbon_groups": [
       {

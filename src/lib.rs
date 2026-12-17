@@ -171,19 +171,9 @@ impl Guest for Plugin {
             "gears" => make_gears(&params),
             "spring" => make_spring(&params),
             "cover" => make_cover(&params),
-            "extensions" => {
-                if flag(&params, "update_now", false)? {
-                    update_plugin()
-                } else {
-                    Ok(json!({
-                        "status": "ready",
-                        "message": "Select Update now to check GitHub for a newer HackBricks release"
-                    }).to_string())
-                }
-            }
             _ => unreachable!("route_entry only returns known operations"),
         }?;
-        if operation != "extensions" && flag(&params, "remember", false)? && !is_preview()? {
+        if flag(&params, "remember", false)? && !is_preview()? {
             save_remembered(operation, &params)?;
         }
         Ok(result)
@@ -210,7 +200,6 @@ fn route_entry(entry: &str) -> Option<(&'static str, Option<&'static str>)> {
         "attach-clip" => ("attach", Some("clip")),
         "attach-locker" => ("attach", Some("locker")),
         "attach-clip-m4" => ("attach", Some("clip_m4")),
-        "extensions" => ("extensions", None),
         "gears" => ("gears", None),
         "spring" => ("spring", None),
         "cover" => ("cover", None),
@@ -904,93 +893,6 @@ fn involute_half_width(
 
 fn polar_point(radius: f64, angle: f64) -> [f64; 2] {
     [radius * angle.cos(), radius * angle.sin()]
-}
-
-/// Checks the latest GitHub release and replaces this plugin in place when it is newer.
-fn update_plugin() -> Result<String, PluginError> {
-    const REPOSITORY: &str = "github-cyprien/hackbricks-plugin";
-
-    let installed = reply("plugin.list", json!({}))?;
-    let current_version = installed
-        .get("plugins")
-        .and_then(Value::as_array)
-        .and_then(|plugins| {
-            plugins.iter().find_map(|plugin| {
-                (plugin.pointer("/manifest/id").and_then(Value::as_str) == Some("hackbricks"))
-                    .then(|| plugin.pointer("/manifest/version").and_then(Value::as_str))
-                    .flatten()
-            })
-        })
-        .ok_or_else(|| invalid("plugin.list", "HackBricks is not installed"))?;
-
-    let review = reply(
-        "plugin.install",
-        json!({"url": REPOSITORY, "dry_run": true}),
-    )?;
-    if review.get("id").and_then(Value::as_str) != Some("hackbricks") {
-        return Err(invalid(
-            "plugin.install",
-            "GitHub returned a different plugin",
-        ));
-    }
-    let latest_version = review
-        .get("version")
-        .and_then(Value::as_str)
-        .ok_or_else(|| invalid("plugin.install", "release has no version"))?;
-
-    let version_order = compare_versions(latest_version, current_version)
-        .ok_or_else(|| invalid("version", "could not compare plugin versions"))?;
-    if version_order != std::cmp::Ordering::Greater {
-        return Ok(json!({
-            "status": "current",
-            "version": current_version,
-            "message": format!("HackBricks {current_version} is already up to date")
-        })
-        .to_string());
-    }
-
-    let approval = review
-        .get("approval")
-        .and_then(Value::as_str)
-        .ok_or_else(|| invalid("plugin.install", "dry run returned no approval hash"))?;
-    let archive = review
-        .get("archive")
-        .and_then(Value::as_str)
-        .ok_or_else(|| invalid("plugin.install", "dry run returned no archive hash"))?;
-    let result = reply(
-        "plugin.install",
-        json!({
-            "url": REPOSITORY,
-            "approval": approval,
-            "archive": archive,
-            "replace": true,
-            "approve": {"command_groups": ["plugin"]}
-        }),
-    )?;
-    Ok(json!({
-        "status": "updated",
-        "from": current_version,
-        "to": latest_version,
-        "installed": result.get("installed").and_then(Value::as_bool).unwrap_or(false),
-        "message": format!("HackBricks updated from {current_version} to {latest_version}")
-    })
-    .to_string())
-}
-
-fn compare_versions(left: &str, right: &str) -> Option<std::cmp::Ordering> {
-    let parse = |version: &str| {
-        version
-            .split('.')
-            .map(str::parse::<u64>)
-            .collect::<Result<Vec<_>, _>>()
-            .ok()
-    };
-    let mut left = parse(left)?;
-    let mut right = parse(right)?;
-    let width = left.len().max(right.len());
-    left.resize(width, 0);
-    right.resize(width, 0);
-    Some(left.cmp(&right))
 }
 
 impl DialogGuest for Plugin {
