@@ -2830,8 +2830,8 @@ fn make_screw_part(
     };
     let body = unique_body_name(family, &dimensions)?;
 
-    // Keep the head-side and tip-side lead-ins at the thread root radius. A smooth shank, when
-    // requested, fills the middle section before the threaded portion starts.
+    // Keep a thread-root lead-in between the smooth shank and the threaded section, plus the
+    // matching lead-in at the tip. With no smooth shank, the first lead-in stays against the head.
     let threaded_len = rod_len - smooth_length - 2.0 * SCREW_TIP;
     let threaded_base = head_height + SCREW_TIP + smooth_length;
     run(
@@ -2851,7 +2851,11 @@ fn make_screw_part(
         json!({
             "radius": SCREW_TIP_RADIUS,
             "height": SCREW_TIP,
-            "base": [0.0, 0.0, head_height],
+            "base": [
+                0.0,
+                0.0,
+                head_height + if smooth_length > 0.0 { smooth_length } else { 0.0 },
+            ],
             "axis": "Z",
             "body_name": base_core,
         }),
@@ -2875,7 +2879,7 @@ fn make_screw_part(
             json!({
                 "radius": SCREW_RADIUS,
                 "height": smooth_length,
-                "base": [0.0, 0.0, head_height + SCREW_TIP],
+                "base": [0.0, 0.0, head_height],
                 "axis": "Z",
                 "body_name": smooth_core,
             }),
