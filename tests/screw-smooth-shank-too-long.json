@@ -1,0 +1,15 @@
+{
+  "entry": "attach",
+  "description": "A smooth shank that leaves less than two thread pitches is refused.",
+  "params": {
+    "remember": false,
+    "type": "screw_easy",
+    "length": 3,
+    "smooth_length": 12,
+    "place_beside": false
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "must be a number from 0 to 11.5"
+  }
+}

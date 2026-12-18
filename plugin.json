@@ -584,6 +584,15 @@
               "minimum": 2,
               "maximum": 8
             },
+            "smooth_length": {
+              "type": "number",
+              "title": "Smooth shank length (mm)",
+              "description": "Unthreaded shank from the head; replaces the same length of thread without changing the rod length.",
+              "unit": "mm",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 31.5
+            },
             "place_beside": {
               "type": "boolean",
               "title": "Place beside",
@@ -677,6 +686,15 @@
               "default": 3,
               "minimum": 2,
               "maximum": 8
+            },
+            "smooth_length": {
+              "type": "number",
+              "title": "Smooth shank length (mm)",
+              "description": "Unthreaded shank from the head; replaces the same length of thread without changing the rod length.",
+              "unit": "mm",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 31.5
             },
             "place_beside": {
               "type": "boolean",
@@ -1519,6 +1537,22 @@
                   "clip",
                   "locker",
                   "clip_m4"
+                ]
+              }
+            },
+            "smooth_length": {
+              "type": "number",
+              "title": "Smooth shank length (mm)",
+              "description": "Unthreaded shank from the head; replaces the same length of thread without changing the rod length.",
+              "unit": "mm",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 31.5,
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "in": [
+                  "screw_easy",
+                  "screw_slot"
                 ]
               }
             },

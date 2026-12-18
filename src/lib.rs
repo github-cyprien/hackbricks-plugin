@@ -137,6 +137,8 @@ const SCREW_END: f64 = 4.0; // rod = 4 × length + 3
 const SCREW_EXTRA: f64 = 3.0;
 const SCREW_TIP: f64 = 0.5; // plain lead-in at each end of the rod
 const SCREW_TIP_RADIUS: f64 = 1.875; // Custom Tr5.3x1.25's minor radius (the thread root)
+const SCREW_THREAD_PITCH: f64 = 1.25;
+const MIN_SCREW_THREAD_LENGTH: f64 = 2.0 * SCREW_THREAD_PITCH;
 
 const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
@@ -1071,6 +1073,11 @@ fn initial_dialog_values(entry: &str, params: &Value) -> bool {
         "attach" => {
             params.get("type").and_then(Value::as_str) == Some("screw_easy")
                 && params.get("length").and_then(Value::as_i64) == Some(3)
+                && params
+                    .get("smooth_length")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0)
+                    == 0.0
                 && params.get("place_beside").and_then(Value::as_bool) == Some(true)
         }
         "gears" => {
@@ -1121,6 +1128,7 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
         {
             "nut_easy" | "nut_hex" => &["height", "strong", "place_beside"],
             "locker" => &["length", "strong", "place_beside"],
+            "screw_easy" | "screw_slot" => &["length", "smooth_length", "place_beside"],
             _ => &["length", "place_beside"],
         },
         "gears" => &["teeth_a", "paired", "teeth_b", "place_beside"],
@@ -2184,10 +2192,14 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
     }
     match kind.as_str() {
         "screw_easy" => {
-            make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_easy", place)
+            let length = count_range(params, "length", 3, 2, 8)?;
+            let smooth_length = smooth_shank_length(params, length)?;
+            make_screw_part(length, smooth_length, "screw_easy", place)
         }
         "screw_slot" => {
-            make_screw_part(count_range(params, "length", 3, 2, 8)?, "screw_slot", place)
+            let length = count_range(params, "length", 3, 2, 8)?;
+            let smooth_length = smooth_shank_length(params, length)?;
+            make_screw_part(length, smooth_length, "screw_slot", place)
         }
         "nut_easy" => make_nut(
             "nut_easy",
@@ -2238,6 +2250,7 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
     match kind {
         "screw_easy" | "screw_slot" => {
             let length = count_range(params, "length", 3, 2, 8)?;
+            let _smooth_length = smooth_shank_length(params, length)?;
             let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
             let head_height = if kind == "screw_slot" {
                 SLOT_HEAD_HEIGHT
@@ -2766,39 +2779,49 @@ fn cone(
 // nut and an easy-head nut. Screws get a modelled trapezoidal thread down the rod; nuts get the
 // same thread inside their hole, so a screw and a nut mate.
 
-/// Builds a screw: a threaded rod of `4 × length + 3` mm with a head at the bottom (a countersunk
-/// slotted head or an easy-head knob), centred on the origin in its own component.
-fn make_screw_part(length: u32, kind: &str, place: bool) -> Result<String, PluginError> {
+/// A screw's smooth shank starts at the head and leaves at least two thread pitches at the tip.
+fn smooth_shank_length(params: &Value, length: u32) -> Result<f64, PluginError> {
+    let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
+    let max_smooth_length = rod_len - 2.0 * SCREW_TIP - MIN_SCREW_THREAD_LENGTH;
+    number(params, "smooth_length", 0.0, 0.0, max_smooth_length)
+}
+
+/// Builds a screw: a rod of `4 × length + 3` mm with optional smooth shank at the head and
+/// threads at the tip, centred on the origin in its own component.
+fn make_screw_part(
+    length: u32,
+    smooth_length: f64,
+    kind: &str,
+    place: bool,
+) -> Result<String, PluginError> {
     let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
     let (family, head_height) = if kind == "screw_slot" {
         ("Screw slot", SLOT_HEAD_HEIGHT)
     } else {
         ("Screw easy", EASY_HEAD_HEIGHT)
     };
-    let body = unique_body_name(family, &length.to_string())?;
+    let dimensions = if smooth_length > 0.0 {
+        format!("{length} s{}", millimetres(smooth_length))
+    } else {
+        length.to_string()
+    };
+    let body = unique_body_name(family, &dimensions)?;
 
-    // The rod: a plain lead-in at each end (the thread's root radius) and the thread between, so
-    // a nut slides onto the small tip before it meets the crests. The thread runs out at both
-    // ends of the middle cylinder, and the two plain ends are joined on afterwards.
-    let threaded_len = rod_len - 2.0 * SCREW_TIP;
+    // Keep the head-side and tip-side lead-ins at the thread root radius. A smooth shank, when
+    // requested, fills the middle section before the threaded portion starts.
+    let threaded_len = rod_len - smooth_length - 2.0 * SCREW_TIP;
+    let threaded_base = head_height + SCREW_TIP + smooth_length;
     run(
         "solid.cylinder",
         json!({
             "radius": SCREW_RADIUS,
             "height": threaded_len,
-            "base": [0.0, 0.0, head_height + SCREW_TIP],
+            "base": [0.0, 0.0, threaded_base],
             "axis": "Z",
             "body_name": body,
         }),
     )?;
-    thread(
-        [
-            SCREW_RADIUS,
-            0.0,
-            head_height + SCREW_TIP + threaded_len / 2.0,
-        ],
-        0.0,
-    )?;
+    thread([SCREW_RADIUS, 0.0, threaded_base + threaded_len / 2.0], 0.0)?;
     let base_core = format!("{body}__base");
     run(
         "solid.cylinder",
@@ -2821,7 +2844,23 @@ fn make_screw_part(length: u32, kind: &str, place: bool) -> Result<String, Plugi
             "body_name": tip_core,
         }),
     )?;
-    join(&body, &[base_core.as_str(), tip_core.as_str()])?;
+    let mut cores = vec![base_core, tip_core];
+    if smooth_length > 0.0 {
+        let smooth_core = format!("{body}__smooth");
+        run(
+            "solid.cylinder",
+            json!({
+                "radius": SCREW_RADIUS,
+                "height": smooth_length,
+                "base": [0.0, 0.0, head_height + SCREW_TIP],
+                "axis": "Z",
+                "body_name": smooth_core,
+            }),
+        )?;
+        cores.push(smooth_core);
+    }
+    let core_names: Vec<&str> = cores.iter().map(String::as_str).collect();
+    join(&body, &core_names)?;
 
     // The head, built below the rod and joined to it.
     let head = format!("{body}__head");
