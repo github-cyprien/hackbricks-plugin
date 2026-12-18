@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.8.6",
+  "version": "0.8.8",
   "description": "Adds HackBricks parts, mounts, hardware, flexible springs, four customizable covers, and native module-1 spur gears (16–64 teeth; 4 mm thick). Single gears have mounting holes; pairs use matching center distance. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -623,10 +623,10 @@
             "height": {
               "type": "integer",
               "title": "Height (4 mm steps)",
-              "description": "Nut height in 4 mm steps: 1 to 5, or 4, 8, 12, 16 or 20 mm.",
+              "description": "Nut height in 4 mm steps: 1 to 10, or 4 to 40 mm.",
               "default": 1,
               "minimum": 1,
-              "maximum": 5
+              "maximum": 10
             },
             "strong": {
               "type": "boolean",
@@ -717,10 +717,10 @@
             "height": {
               "type": "integer",
               "title": "Height (4 mm steps)",
-              "description": "Nut height in 4 mm steps: 1 to 5, or 4, 8, 12, 16 or 20 mm.",
+              "description": "Nut height in 4 mm steps: 1 to 10, or 4 to 40 mm.",
               "default": 1,
               "minimum": 1,
-              "maximum": 5
+              "maximum": 10
             },
             "strong": {
               "type": "boolean",
@@ -933,11 +933,18 @@
       {
         "name": "gears",
         "effect": "edit",
+        "dialog_hook": true,
         "input_schema": {
           "type": "object",
           "title": "Gears",
           "x-solidcraft-field-order": "declared",
           "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last gears command saved in this design. Turn off to use the values below."
+            },
             "teeth_a": {
               "type": "string",
               "title": "Number of teeth",
@@ -995,11 +1002,18 @@
       {
         "name": "spring",
         "effect": "edit",
+        "dialog_hook": true,
         "input_schema": {
           "type": "object",
           "title": "Spring",
           "x-solidcraft-field-order": "declared",
           "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last spring saved in this design. Turn off to use the values below."
+            },
             "before": {
               "type": "integer",
               "title": "Cubes before",
@@ -1048,11 +1062,18 @@
       {
         "name": "cover",
         "effect": "edit",
+        "dialog_hook": true,
         "input_schema": {
           "type": "object",
           "title": "Cover",
           "x-solidcraft-field-order": "declared",
           "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Use the settings of the last cover of this type saved in this design. Turn off to use the values below."
+            },
             "cover_type": {
               "type": "string",
               "title": "Type",
@@ -1113,7 +1134,7 @@
               "title": "Wall thickness",
               "description": "Floor and wall thickness.",
               "unit": "mm",
-              "default": 2,
+              "default": 1,
               "minimum": 0.4,
               "maximum": 7.5
             },
@@ -1504,10 +1525,10 @@
             "height": {
               "type": "integer",
               "title": "Height (4 mm steps)",
-              "description": "Nut height in 4 mm steps: 1 to 5, or 4, 8, 12, 16 or 20 mm.",
+              "description": "Nut height in 4 mm steps: 1 to 10, or 4 to 40 mm.",
               "default": 1,
               "minimum": 1,
-              "maximum": 5,
+              "maximum": 10,
               "x-solidcraft-visible-when": {
                 "field": "type",
                 "in": [

@@ -1,13 +1,13 @@
 {
   "entry": "attach",
-  "description": "A nut height outside 1 to 5 steps is refused.",
+  "description": "A nut height outside 1 to 10 steps is refused.",
   "params": {
     "remember": false,
     "type": "nut_hex",
-    "height": 6
+    "height": 11
   },
   "expect": {
     "error": "invalid_input",
-    "message": "at most 5"
+    "message": "at most 10"
   }
 }

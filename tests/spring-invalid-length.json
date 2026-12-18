@@ -8,6 +8,6 @@
   },
   "expect": {
     "error": "invalid_input",
-    "message": "must be a whole number from 1 to 30"
+    "message": "must be at least 1"
   }
 }

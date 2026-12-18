@@ -314,7 +314,7 @@ fn make_cover(params: &Value) -> Result<String, PluginError> {
     }
     let length = count_range(params, "length", 5, 2, MAX_PER_SIDE)?;
     let width = count_range(params, "width", 4, 2, MAX_PER_SIDE)?;
-    let wall = number(params, "wall_thickness", 2.0, 0.4, 7.5)?;
+    let wall = number(params, "wall_thickness", 1.0, 0.4, 7.5)?;
     let height = if cover_type == "CPC" {
         count_range(params, "height", 3, 2, MAX_PER_SIDE)?
     } else {
@@ -341,11 +341,11 @@ fn make_cover(params: &Value) -> Result<String, PluginError> {
             &body, length_mm, width_mm, height_mm, wall, &mut tools, preview,
         )?,
         "CP" => {
-            build_cover_plate(&body, width_mm, length_mm, wall, true)?;
+            build_cover_plate(&body, width_mm, length_mm, wall, BRICK_SIZE)?;
             add_cover_corners(&body, width_mm, length_mm, preview, &mut tools)?;
         }
         "CPV" => {
-            build_cover_plate(&body, width_mm, length_mm, wall, true)?;
+            build_cover_plate(&body, width_mm, length_mm, wall, BRICK_HEIGHT)?;
             for (index, (x, y)) in cover_corners(width_mm, length_mm).into_iter().enumerate() {
                 let support = format!("{body}__vertical_corner{index}");
                 build_cover_brick_x(
@@ -353,7 +353,7 @@ fn make_cover(params: &Value) -> Result<String, PluginError> {
                     [
                         x.signum() * (width_mm / 2.0 - BRICK_HEIGHT / 2.0),
                         y,
-                        BRICK_SIZE / 2.0,
+                        (BRICK_SIZE - BRICK_HEIGHT) / 2.0,
                     ],
                     preview,
                 )?;
@@ -361,7 +361,7 @@ fn make_cover(params: &Value) -> Result<String, PluginError> {
             }
         }
         "CPW" => {
-            build_cover_plate(&body, width_mm, length_mm, wall, true)?;
+            build_cover_plate(&body, width_mm, length_mm, wall, BRICK_SIZE)?;
             add_cover_corners(&body, width_mm, length_mm, preview, &mut tools)?;
             add_cover_wall(
                 &format!("{body}__wall"),
@@ -398,30 +398,31 @@ fn make_cover(params: &Value) -> Result<String, PluginError> {
     .to_string())
 }
 
-/// The CP, CPV and CPW floor has four open 8 mm corner pockets for its corner fittings.
+/// The CP, CPV and CPW floor has four open corner pockets for its corner fittings.
 fn build_cover_plate(
     body: &str,
     width: f64,
     length: f64,
     thickness: f64,
-    open_corners: bool,
+    corner_opening_x: f64,
 ) -> Result<(), PluginError> {
-    cover_box(body, width, length, thickness, [0.0, 0.0, thickness / 2.0])?;
-    if open_corners {
-        let mut cutters = Vec::new();
-        for (index, (x, y)) in cover_corners(width, length).into_iter().enumerate() {
-            let cutter = format!("{body}__floor_corner_cut{index}");
-            cover_box(
-                &cutter,
-                BRICK_SIZE,
-                BRICK_SIZE,
-                thickness + 2.0,
-                [x, y, thickness / 2.0],
-            )?;
-            cutters.push(cutter);
-        }
-        cut(body, &cutters)?;
+    let plate_center_z = (thickness - BRICK_HEIGHT) / 2.0;
+    // Align the plate's lower face with the corner bricks' bases (their bottom is -2 mm).
+    cover_box(body, width, length, thickness, [0.0, 0.0, plate_center_z])?;
+    let mut cutters = Vec::new();
+    for (index, (x, y)) in cover_corners(width, length).into_iter().enumerate() {
+        let cutter = format!("{body}__floor_corner_cut{index}");
+        let cutter_center_x = x.signum() * (width / 2.0 - corner_opening_x / 2.0);
+        cover_box(
+            &cutter,
+            corner_opening_x,
+            BRICK_SIZE,
+            thickness + 2.0,
+            [cutter_center_x, y, plate_center_z],
+        )?;
+        cutters.push(cutter);
     }
+    cut(body, &cutters)?;
     Ok(())
 }
 
@@ -538,7 +539,7 @@ fn add_cover_wall(
             *dx,
             *dy,
             wall_height,
-            [*x, *y, wall_height / 2.0],
+            [*x, *y, wall_height / 2.0 - BRICK_HEIGHT / 2.0],
             tools,
         )?;
     }
@@ -954,14 +955,8 @@ impl DialogGuest for Plugin {
         let mut values = values;
         let initial = fixed_value.is_none() && initial_dialog_values(entry, &values);
         if initial {
-            if let (Some(last_key), Some(field)) = (
-                last_settings_key(entry),
-                if entry == "part" {
-                    Some("family")
-                } else {
-                    Some("type")
-                },
-            ) {
+            if let (Some(last_key), Some(field)) = (last_settings_key(entry), selector_field(entry))
+            {
                 if let Some(last) = metadata
                     .get(last_key)
                     .and_then(|value| value.get(field))
@@ -991,15 +986,20 @@ impl DialogGuest for Plugin {
             }
         }
         if initial {
-            if let Some(field) = if entry == "part" {
-                Some("family")
-            } else {
-                Some("type")
-            } {
+            if let Some(field) = selector_field(entry) {
                 patch.insert(field.to_string(), json!({"value": values[field]}));
             }
         }
         Ok(Value::Object(patch).to_string())
+    }
+}
+
+fn selector_field(entry: &str) -> Option<&'static str> {
+    match entry {
+        "part" => Some("family"),
+        "attach" => Some("type"),
+        "cover" => Some("cover_type"),
+        _ => None,
     }
 }
 
@@ -1010,6 +1010,12 @@ fn settings_key(entry: &str, params: &Value) -> Option<String> {
             .get("type")
             .and_then(Value::as_str)
             .unwrap_or("screw_easy"),
+        "gears" => "gears",
+        "spring" => "spring",
+        "cover" => params
+            .get("cover_type")
+            .and_then(Value::as_str)
+            .unwrap_or("CPC"),
         _ => return None,
     };
     Some(format!("{REMEMBER_KEY_PREFIX}{entry}.{kind}"))
@@ -1019,6 +1025,7 @@ fn last_settings_key(entry: &str) -> Option<&'static str> {
     match entry {
         "part" => Some("io.hackbricks.settings.part.last"),
         "attach" => Some("io.hackbricks.settings.attach.last"),
+        "cover" => Some("io.hackbricks.settings.cover.last"),
         _ => None,
     }
 }
@@ -1039,6 +1046,15 @@ fn setting_kind(entry: &str, params: &Value) -> Option<String> {
                 .unwrap_or("screw_easy")
                 .to_string(),
         ),
+        "gears" => Some("gears".to_string()),
+        "spring" => Some("spring".to_string()),
+        "cover" => Some(
+            params
+                .get("cover_type")
+                .and_then(Value::as_str)
+                .unwrap_or("CPC")
+                .to_string(),
+        ),
         _ => None,
     }
 }
@@ -1055,6 +1071,26 @@ fn initial_dialog_values(entry: &str, params: &Value) -> bool {
         "attach" => {
             params.get("type").and_then(Value::as_str) == Some("screw_easy")
                 && params.get("length").and_then(Value::as_i64) == Some(3)
+                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
+        }
+        "gears" => {
+            params.get("teeth_a").and_then(Value::as_str) == Some("16")
+                && params.get("paired").and_then(Value::as_bool) == Some(false)
+                && params.get("teeth_b").and_then(Value::as_str) == Some("16")
+                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
+        }
+        "spring" => {
+            params.get("before").and_then(Value::as_i64) == Some(2)
+                && params.get("spring_length").and_then(Value::as_i64) == Some(3)
+                && params.get("after").and_then(Value::as_i64) == Some(2)
+                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
+        }
+        "cover" => {
+            params.get("cover_type").and_then(Value::as_str) == Some("CPC")
+                && params.get("length").and_then(Value::as_i64) == Some(5)
+                && params.get("width").and_then(Value::as_i64) == Some(4)
+                && params.get("height").and_then(Value::as_i64) == Some(3)
+                && params.get("wall_thickness").and_then(Value::as_f64) == Some(1.0)
                 && params.get("place_beside").and_then(Value::as_bool) == Some(true)
         }
         _ => false,
@@ -1087,6 +1123,15 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
             "locker" => &["length", "strong", "place_beside"],
             _ => &["length", "place_beside"],
         },
+        "gears" => &["teeth_a", "paired", "teeth_b", "place_beside"],
+        "spring" => &["before", "spring_length", "after", "place_beside"],
+        "cover" => &[
+            "length",
+            "width",
+            "height",
+            "wall_thickness",
+            "place_beside",
+        ],
         _ => &[],
     };
     let mut result = serde_json::Map::new();
@@ -1107,7 +1152,7 @@ fn save_remembered(entry: &str, params: &Value) -> Result<(), PluginError> {
         json!({"key": key, "value": remembered_params(entry, params)}),
     )?;
     if let Some(last_key) = last_settings_key(entry) {
-        let field = if entry == "part" { "family" } else { "type" };
+        let field = selector_field(entry).expect("entries with last settings have a selector");
         run(
             "document.metadata.set",
             json!({
@@ -2147,13 +2192,13 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
         "nut_easy" => make_nut(
             "nut_easy",
             flag(params, "strong", false)?,
-            count_range(params, "height", 1, 1, 5)?,
+            count_range(params, "height", 1, 1, 10)?,
             place,
         ),
         "nut_hex" => make_nut(
             "nut_hex",
             flag(params, "strong", false)?,
-            count_range(params, "height", 1, 1, 5)?,
+            count_range(params, "height", 1, 1, 10)?,
             place,
         ),
         "clip_a" => make_clip_piece(
@@ -2240,7 +2285,7 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
         }
         "nut_easy" | "nut_hex" => {
             let strong = flag(params, "strong", false)?;
-            let height = count_range(params, "height", 1, 1, 5)?;
+            let height = count_range(params, "height", 1, 1, 10)?;
             let tall = NUT_HEIGHT * height as f64;
             let base = if kind == "nut_hex" { "hex" } else { "easy" };
             let mut dims = base.to_string();
