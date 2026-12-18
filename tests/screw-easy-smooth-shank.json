@@ -1,11 +1,11 @@
 {
   "entry": "attach",
-  "description": "Easy-head screw with a 5 mm smooth shank and unchanged 15 mm rod.",
+  "description": "Easy-head screw with one 4 mm smooth-shank step and unchanged 15 mm rod.",
   "params": {
     "remember": false,
     "type": "screw_easy",
     "length": 3,
-    "smooth_length": 5,
+    "smooth_length": 1,
     "place_beside": false
   },
   "expect": {
@@ -13,14 +13,14 @@
       "result": {
         "type": "screw_easy",
         "length": 3,
-        "body": "HackBrick Screw easy 3 s5",
-        "component": "HackBrick Screw easy 3 s5"
+        "body": "HackBrick Screw easy 3 s4",
+        "component": "HackBrick Screw easy 3 s4"
       }
     },
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 578.8503886959942
+        "volume_mm3": 573.5915549316844
       }
     }
   }

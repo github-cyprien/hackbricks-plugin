@@ -139,6 +139,7 @@ const SCREW_TIP: f64 = 0.5; // plain lead-in at each end of the rod
 const SCREW_TIP_RADIUS: f64 = 1.875; // Custom Tr5.3x1.25's minor radius (the thread root)
 const SCREW_THREAD_PITCH: f64 = 1.25;
 const MIN_SCREW_THREAD_LENGTH: f64 = 2.0 * SCREW_THREAD_PITCH;
+const PREVIEW_SMOOTH_RADIUS_BONUS: f64 = 0.25;
 
 const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
@@ -2250,7 +2251,7 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
     match kind {
         "screw_easy" | "screw_slot" => {
             let length = count_range(params, "length", 3, 2, 8)?;
-            let _smooth_length = smooth_shank_length(params, length)?;
+            let smooth_length = smooth_shank_length(params, length)?;
             let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
             let head_height = if kind == "screw_slot" {
                 SLOT_HEAD_HEIGHT
@@ -2263,18 +2264,38 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
             } else {
                 "Screw easy"
             };
-            let body = unique_body_name(family, &length.to_string())?;
+            let dimensions = if smooth_length > 0.0 {
+                format!("{length} s{}", millimetres(smooth_length))
+            } else {
+                length.to_string()
+            };
+            let body = unique_body_name(family, &dimensions)?;
             let head = format!("{body}__preview_head");
+            let rod_base_z = -total / 2.0 + head_height;
             run(
                 "solid.cylinder",
                 json!({
                     "radius": SCREW_RADIUS,
-                    "height": rod_len,
-                    "base": [0.0, 0.0, -total / 2.0 + head_height],
+                    "height": rod_len - smooth_length,
+                    "base": [0.0, 0.0, rod_base_z + smooth_length],
                     "axis": "Z",
                     "body_name": body,
                 }),
             )?;
+            if smooth_length > 0.0 {
+                let smooth = format!("{body}__preview_smooth");
+                run(
+                    "solid.cylinder",
+                    json!({
+                        "radius": SCREW_RADIUS + PREVIEW_SMOOTH_RADIUS_BONUS,
+                        "height": smooth_length,
+                        "base": [0.0, 0.0, rod_base_z],
+                        "axis": "Z",
+                        "body_name": smooth,
+                    }),
+                )?;
+                join(&body, &[smooth.as_str()])?;
+            }
             run(
                 "solid.cylinder",
                 json!({
@@ -2779,11 +2800,13 @@ fn cone(
 // nut and an easy-head nut. Screws get a modelled trapezoidal thread down the rod; nuts get the
 // same thread inside their hole, so a screw and a nut mate.
 
-/// A screw's smooth shank starts at the head and leaves at least two thread pitches at the tip.
+/// A screw's smooth shank starts at the head in 4 mm steps and leaves two thread pitches at the tip.
 fn smooth_shank_length(params: &Value, length: u32) -> Result<f64, PluginError> {
     let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
     let max_smooth_length = rod_len - 2.0 * SCREW_TIP - MIN_SCREW_THREAD_LENGTH;
-    number(params, "smooth_length", 0.0, 0.0, max_smooth_length)
+    let max_steps = (max_smooth_length / SCREW_END).floor() as u32;
+    let steps = count_range(params, "smooth_length", 0, 0, max_steps)?;
+    Ok(steps as f64 * SCREW_END)
 }
 
 /// Builds a screw: a rod of `4 × length + 3` mm with optional smooth shank at the head and

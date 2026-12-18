@@ -5,11 +5,11 @@
     "remember": false,
     "type": "screw_easy",
     "length": 3,
-    "smooth_length": 12,
+    "smooth_length": 3,
     "place_beside": false
   },
   "expect": {
     "error": "invalid_input",
-    "message": "must be a number from 0 to 11.5"
+    "message": "must be a whole number from 0 to 2"
   }
 }

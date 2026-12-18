@@ -585,13 +585,12 @@
               "maximum": 8
             },
             "smooth_length": {
-              "type": "number",
-              "title": "Smooth shank length (mm)",
-              "description": "Unthreaded shank from the head; replaces the same length of thread without changing the rod length.",
-              "unit": "mm",
+              "type": "integer",
+              "title": "Smooth shank (4 mm steps)",
+              "description": "Each step adds 4 mm of unthreaded shank from the head, replacing the same length of thread.",
               "default": 0,
               "minimum": 0,
-              "maximum": 31.5
+              "maximum": 7
             },
             "place_beside": {
               "type": "boolean",
@@ -688,13 +687,12 @@
               "maximum": 8
             },
             "smooth_length": {
-              "type": "number",
-              "title": "Smooth shank length (mm)",
-              "description": "Unthreaded shank from the head; replaces the same length of thread without changing the rod length.",
-              "unit": "mm",
+              "type": "integer",
+              "title": "Smooth shank (4 mm steps)",
+              "description": "Each step adds 4 mm of unthreaded shank from the head, replacing the same length of thread.",
               "default": 0,
               "minimum": 0,
-              "maximum": 31.5
+              "maximum": 7
             },
             "place_beside": {
               "type": "boolean",
@@ -1541,13 +1539,12 @@
               }
             },
             "smooth_length": {
-              "type": "number",
-              "title": "Smooth shank length (mm)",
-              "description": "Unthreaded shank from the head; replaces the same length of thread without changing the rod length.",
-              "unit": "mm",
+              "type": "integer",
+              "title": "Smooth shank (4 mm steps)",
+              "description": "Each step adds 4 mm of unthreaded shank from the head, replacing the same length of thread.",
               "default": 0,
               "minimum": 0,
-              "maximum": 31.5,
+              "maximum": 7,
               "x-solidcraft-visible-when": {
                 "field": "type",
                 "in": [
