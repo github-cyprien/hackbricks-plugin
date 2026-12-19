@@ -2663,21 +2663,15 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
             };
             let spec = if easy {
                 ClipSpec {
-                    slot_bottom: spec.slot_bottom + (if easy { 0.4 } else { 0.0 }) + compensation,
-                    slot_top: spec.slot_top + (if easy { 0.4 } else { 0.0 }) + compensation,
-                    ..*spec
-                }
-            } else if compensation > 0.0 {
-                ClipSpec {
-                    slot_bottom: spec.slot_bottom + compensation,
-                    slot_top: spec.slot_top + compensation,
+                    slot_bottom: spec.slot_bottom + 0.4,
+                    slot_top: spec.slot_top + 0.4,
                     ..*spec
                 }
             } else {
                 *spec
             };
             let body = unique_body_name(family, &length.to_string())?;
-            let clip_length = 4.0 * length as f64;
+            let clip_length = 4.0 * length as f64 + compensation;
             let max_radius = CLIP_R1.max(CLIP_R2).max(CLIP_R3).max(spec.right_radius);
             run(
                 "solid.cylinder",
@@ -2922,8 +2916,8 @@ fn cut_locker_profile(
 /// Builds a clip from one of the two specs: three coaxial frusta along X give the outer shape,
 /// clipped to `spec.thickness` in Z, and a trapezoidal slot goes through that thickness, narrow at
 /// the closed (-X) end and wider at the open (+X) end. `length` sets the overall length (4 ×
-/// length mm). `m4` cuts the Ø 3 → 3.6 mm hole along X and its countersink at +X. Centred on the
-/// origin, placed in its own component.
+/// length mm), plus optional length compensation along X. `m4` cuts the Ø 3 → 3.6 mm hole along X
+/// and its countersink at +X. Centred on the origin, placed in its own component.
 fn make_clip_piece(
     length: u32,
     spec: &ClipSpec,
@@ -2934,7 +2928,12 @@ fn make_clip_piece(
     length_compensation: bool,
     place: bool,
 ) -> Result<String, PluginError> {
-    let h = 4.0 * length as f64;
+    let length_extra = if length_compensation {
+        0.2 * length.saturating_sub(2) as f64
+    } else {
+        0.0
+    };
+    let h = 4.0 * length as f64 + length_extra;
     let body = unique_body_name(family, &length.to_string())?;
 
     // Three coaxial frusta along +X, joined into one body.
@@ -2985,12 +2984,7 @@ fn make_clip_piece(
     let x0 = -h / 2.0 + CLIP_SLOT_OFFSET;
     let run_x = h - 1.5;
     let easy_extra = if easy { 0.4 } else { 0.0 };
-    let length_extra = if length_compensation {
-        0.2 * length.saturating_sub(2) as f64
-    } else {
-        0.0
-    };
-    let slot_extra = easy_extra + length_extra;
+    let slot_extra = easy_extra;
     let half0 = (spec.slot_bottom + slot_extra) / 2.0;
     let half1 = (spec.slot_top + slot_extra) / 2.0;
     let beta = ((half1 - half0) / run_x).atan().to_degrees();

@@ -1,6 +1,6 @@
 {
   "entry": "attach",
-  "description": "Clip A length 6 defaults to length compensation, adding 0.8 mm total slot width; Easy is disabled.",
+  "description": "Clip A length 6 defaults to length compensation, extending its overall X length by 0.8 mm; Easy is disabled.",
   "params": {
     "remember": false,
     "type": "clip_a",

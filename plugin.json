@@ -797,7 +797,7 @@
             "length_compensation": {
               "type": "boolean",
               "title": "Length compensation",
-              "description": "Adds 0.2 mm to the total slot width for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
+              "description": "Adds 0.2 mm to the overall X length for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
               "default": true
             },
             "place_beside": {
@@ -847,7 +847,7 @@
             "length_compensation": {
               "type": "boolean",
               "title": "Length compensation",
-              "description": "Adds 0.2 mm to the total slot width for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
+              "description": "Adds 0.2 mm to the overall X length for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
               "default": true
             },
             "place_beside": {
@@ -947,7 +947,7 @@
             "length_compensation": {
               "type": "boolean",
               "title": "Length compensation",
-              "description": "Adds 0.2 mm to the total slot width for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
+              "description": "Adds 0.2 mm to the overall X length for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
               "default": true
             },
             "place_beside": {
@@ -1652,7 +1652,7 @@
             "length_compensation": {
               "type": "boolean",
               "title": "Length compensation",
-              "description": "Adds 0.2 mm to the total slot width for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
+              "description": "Adds 0.2 mm to the overall X length for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
               "default": true,
               "x-solidcraft-visible-when": {
                 "field": "type",

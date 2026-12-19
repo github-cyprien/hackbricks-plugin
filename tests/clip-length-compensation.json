@@ -1,6 +1,6 @@
 {
   "entry": "attach",
-  "description": "Clip length 6 uses the default length compensation, adding 0.8 mm total slot width.",
+  "description": "Clip length 6 uses the default length compensation, extending its overall X length by 0.8 mm.",
   "params": {
     "remember": false,
     "type": "clip",
