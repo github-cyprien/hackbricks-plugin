@@ -1,0 +1,21 @@
+{
+  "entry": "attach",
+  "description": "Clip A defaults to Easy, widening the slot by 0.4 mm overall.",
+  "params": {
+    "remember": false,
+    "type": "clip_a",
+    "length": 2
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "clip_a",
+        "length": 2,
+        "easy": true
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

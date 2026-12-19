@@ -1,16 +1,18 @@
 {
   "entry": "attach",
-  "description": "Clip A 2: an 8 mm long, 4.6 mm thick bar of three frusta with a narrow 0.8 to 1.2 mm slot.",
+  "description": "Clip A 2 standard: an 8 mm long clip with the original 0.8 to 1.2 mm slot.",
   "params": {
     "remember": false,
     "type": "clip_a",
-    "length": 2
+    "length": 2,
+    "easy": false
   },
   "expect": {
     "reply": {
       "result": {
         "type": "clip_a",
         "length": 2,
+        "easy": false,
         "body": "HackBrick Clip A 2",
         "component": "HackBrick Clip A 2"
       }

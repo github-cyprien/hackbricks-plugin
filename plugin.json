@@ -788,6 +788,12 @@
               "minimum": 2,
               "maximum": 8
             },
+            "easy": {
+              "type": "boolean",
+              "title": "Easy",
+              "description": "Widens the slot by 0.4 mm overall to make the clip easier to insert.",
+              "default": true
+            },
             "place_beside": {
               "type": "boolean",
               "title": "Place beside",

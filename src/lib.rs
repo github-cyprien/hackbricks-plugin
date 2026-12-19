@@ -80,6 +80,7 @@ const CLIP_SLOT_OFFSET: f64 = 1.6;
 const CLIP_CUT_LENGTH: f64 = 100.0;
 
 /// What sets the two clip variants apart: the body's thickness, the +X end's flare, and the slot.
+#[derive(Clone, Copy)]
 struct ClipSpec {
     thickness: f64,
     right_radius: f64,
@@ -1403,6 +1404,7 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
             "nut_easy" | "nut_hex" => &["height", "strong", "place_beside"],
             "locker" => &["length", "strong", "place_beside"],
             "screw_easy" | "screw_slot" => &["length", "smooth_length", "place_beside"],
+            "clip_a" => &["length", "easy", "place_beside"],
             _ => &["length", "place_beside"],
         },
         "gears" => &["teeth_a", "paired", "teeth_b", "place_beside"],
@@ -2494,6 +2496,7 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
             "Clip A",
             "clip_a",
             false,
+            flag(params, "easy", true)?,
             place,
         ),
         "clip" => make_clip_piece(
@@ -2501,6 +2504,7 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
             &CLIP_X,
             "Clip",
             "clip",
+            false,
             false,
             place,
         ),
@@ -2514,6 +2518,7 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
             "Clip M4",
             "clip_m4",
             true,
+            false,
             place,
         ),
         _ => Err(invalid("type", format!("no attach type `{kind}`"))),
@@ -2641,10 +2646,20 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
         }
         "clip_a" | "clip" | "clip_m4" => {
             let length = count_range(params, "length", 3, 2, 8)?;
+            let easy = kind == "clip_a" && flag(params, "easy", true)?;
             let (spec, family) = match kind {
                 "clip" => (&CLIP_X, "Clip"),
                 "clip_m4" => (&CLIP_A, "Clip M4"),
                 _ => (&CLIP_A, "Clip A"),
+            };
+            let spec = if easy {
+                ClipSpec {
+                    slot_bottom: spec.slot_bottom + 0.4,
+                    slot_top: spec.slot_top + 0.4,
+                    ..*spec
+                }
+            } else {
+                *spec
             };
             let body = unique_body_name(family, &length.to_string())?;
             let clip_length = 4.0 * length as f64;
@@ -2679,15 +2694,40 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
                     "keep_tools": false,
                 }),
             )?;
+            if kind == "clip_a" {
+                let slot = format!("{body}__preview_slot");
+                run(
+                    "solid.box",
+                    json!({
+                        "length": clip_length - 1.5,
+                        "width": spec.slot_top,
+                        "height": spec.thickness + 2.0,
+                        "center": [-clip_length / 2.0 + 1.6 + (clip_length - 1.5) / 2.0, 0.0, 0.0],
+                        "body_name": slot,
+                    }),
+                )?;
+                run(
+                    "solid.combine",
+                    json!({
+                        "target": body,
+                        "tools": [slot],
+                        "operation": "cut",
+                        "keep_tools": false,
+                    }),
+                )?;
+            }
             let offset = finish_attach_preview(&body, place)?;
-            Ok(json!({
+            let mut result = json!({
                 "type": kind,
                 "length": length,
                 "body": body,
                 "component": body,
                 "offset": offset,
-            })
-            .to_string())
+            });
+            if kind == "clip_a" {
+                result["easy"] = json!(easy);
+            }
+            Ok(result.to_string())
         }
         "locker" => {
             let length = count_range(params, "length", 3, 2, 8)?;
@@ -2872,6 +2912,7 @@ fn make_clip_piece(
     family: &str,
     kind: &str,
     m4: bool,
+    easy: bool,
     place: bool,
 ) -> Result<String, PluginError> {
     let h = 4.0 * length as f64;
@@ -2924,8 +2965,9 @@ fn make_clip_piece(
     // |y| = p(x), leaving the tapered slot.
     let x0 = -h / 2.0 + CLIP_SLOT_OFFSET;
     let run_x = h - 1.5;
-    let half0 = spec.slot_bottom / 2.0;
-    let half1 = spec.slot_top / 2.0;
+    let slot_extra = if easy { 0.4 } else { 0.0 };
+    let half0 = (spec.slot_bottom + slot_extra) / 2.0;
+    let half1 = (spec.slot_top + slot_extra) / 2.0;
     let beta = ((half1 - half0) / run_x).atan().to_degrees();
     let slot_height = spec.thickness + 2.0;
     let slot = format!("{body}__slot");
@@ -3036,14 +3078,17 @@ fn make_clip_piece(
             ground_z: true,
         },
     )?;
-    Ok(json!({
+    let mut result = json!({
         "type": kind,
         "length": length,
         "body": body,
         "component": body,
         "offset": offset,
-    })
-    .to_string())
+    });
+    if kind == "clip_a" {
+        result["easy"] = json!(easy);
+    }
+    Ok(result.to_string())
 }
 
 /// One frustum of the clip along +X: `base` is the centre of the base circle, `height` runs along
