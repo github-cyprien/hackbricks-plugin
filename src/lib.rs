@@ -545,10 +545,14 @@ fn sg90_brick_positions(
             .extend([support_start + 4.0, support_start + support_length - 4.0].map(|x| [x, 4.0]));
     }
     if pattern == "around" {
-        // Eight bricks form two outer rails; never place bricks in the cradle interior.
-        for x in side_x {
-            positions.extend([0.0, 8.0, 16.0, 24.0].map(|y| [x, y]));
-        }
+        // Four bricks form one row in front of the cradle. On the 3×5 layout, skip the
+        // middle grid column to keep the four bricks symmetric about the support.
+        let front_x = if grid_x == 32.0 {
+            [4.0, 12.0, 20.0, 28.0]
+        } else {
+            [4.0, 12.0, grid_x - 12.0, grid_x - 4.0]
+        };
+        positions.extend(front_x.map(|x| [x, 4.0]));
     }
     positions
 }

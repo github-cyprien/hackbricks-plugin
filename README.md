@@ -18,7 +18,9 @@ hardware directly in your SolidCraft document.
   Gears are 4 mm thick, with 8 mm-spaced HackBricks mounting holes on single gears. A pair is
   fused into one body. The native tooth profile is a printable trapezoidal approximation.
 - **Motor support:** Create a parametric SG90 servo cradle in a 3×4 or 3×5 grid. Choose one or two
-  brick layers, then place bricks on the sides, at the front, or all around (eight per layer).
+  brick layers, then place bricks on the sides, at the front, or in a four-brick row in front of
+  the motor. The all-around row spans the 3×4 layout; on the 3×5 layout it skips the middle column
+  to stay centred.
   One layer makes the central support 4 mm high; two layers make it 8 mm high. The shaft axis sits
   between brick holes in the 3×4 layout and on a brick hole in the 3×5 layout.
 - **Spring:** Create a flexible sinusoidal section between two rows of standard HackBricks. Set the
