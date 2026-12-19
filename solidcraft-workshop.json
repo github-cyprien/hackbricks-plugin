@@ -26,6 +26,10 @@
     {
       "path": "assets/screenshots/hackbricks-overview.png",
       "role": "image"
+    },
+    {
+      "path": "assets/screenshots/hackbricks-gears.png",
+      "role": "image"
     }
   ]
 }

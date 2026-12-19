@@ -113,6 +113,7 @@ const M4_FRAISE_DEPTH: f64 = 3.0;
 // The screws and nuts. The threads are modelled with SolidCraft's thread engine, the same custom
 // trapezoidal thread on the screw and in the nut so they mate, with FDM clearance in the nut.
 const SCREW_RADIUS: f64 = 2.65; // Ø 5.3 rod (the thread's major diameter)
+const SMOOTH_SHANK_RADIUS: f64 = 2.5; // Ø 5 mm, clears the 5.2 mm minimum brick-hole diameter
 const THREAD: &str = "Custom Tr5.3x1.25";
 const THREAD_CLEARANCE_STRONG: f64 = 0.15;
 const THREAD_CLEARANCE_EASY: f64 = 0.25;
@@ -3109,7 +3110,7 @@ fn make_screw_part(
         run(
             "solid.cylinder",
             json!({
-                "radius": SCREW_RADIUS,
+                "radius": SMOOTH_SHANK_RADIUS,
                 "height": smooth_length,
                 "base": [0.0, 0.0, head_height],
                 "axis": "Z",
