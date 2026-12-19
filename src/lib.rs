@@ -531,8 +531,8 @@ fn sg90_brick_positions(
     let mut positions = Vec::new();
     if pattern == "sides" {
         for x in side_x {
-            // Keep the pair centred along each side rail, away from the deleted end positions.
-            positions.extend([8.0, 16.0].map(|y| [x, y]));
+            // Shift the 16 mm pair along Y to align its centre with the green-axis reference.
+            positions.extend([12.0, 20.0].map(|y| [x, y]));
         }
     }
     if pattern == "front" {
@@ -543,7 +543,8 @@ fn sg90_brick_positions(
         for x in side_x {
             positions.extend(side_rows.map(|y| [x, y]));
         }
-        positions.push([grid_x / 2.0, 4.0]);
+        positions.extend([support_start + 4.0, support_start + support_length - 4.0]
+            .map(|x| [x, 4.0]));
     }
     positions
 }
