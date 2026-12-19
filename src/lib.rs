@@ -2462,7 +2462,7 @@ fn finish_attach_preview(body: &str, place: bool) -> Result<[f64; 2], PluginErro
         Settle {
             place,
             align_y: false,
-            ground_z: false,
+            ground_z: true,
         },
     )
 }
@@ -2504,7 +2504,7 @@ fn make_locker(length: u32, strong: bool, place: bool) -> Result<String, PluginE
         Settle {
             place,
             align_y: false,
-            ground_z: false,
+            ground_z: true,
         },
     )?;
     Ok(json!({
@@ -2759,7 +2759,7 @@ fn make_clip_piece(
         Settle {
             place,
             align_y: false,
-            ground_z: false,
+            ground_z: true,
         },
     )?;
     Ok(json!({
@@ -2955,7 +2955,7 @@ fn make_screw_part(
         Settle {
             place,
             align_y: false,
-            ground_z: false,
+            ground_z: true,
         },
     )?;
     Ok(json!({
@@ -3070,7 +3070,7 @@ fn make_nut(kind: &str, strong: bool, height: u32, place: bool) -> Result<String
         Settle {
             place,
             align_y: false,
-            ground_z: false,
+            ground_z: true,
         },
     )?;
     Ok(json!({
