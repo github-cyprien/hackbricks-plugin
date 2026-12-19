@@ -794,6 +794,12 @@
               "description": "Widens the slot by 0.4 mm overall to make the clip easier to insert.",
               "default": true
             },
+            "length_compensation": {
+              "type": "boolean",
+              "title": "Length compensation",
+              "description": "Adds 0.2 mm to the total slot width for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
+              "default": true
+            },
             "place_beside": {
               "type": "boolean",
               "title": "Place beside",
@@ -837,6 +843,12 @@
               "default": 3,
               "minimum": 2,
               "maximum": 8
+            },
+            "length_compensation": {
+              "type": "boolean",
+              "title": "Length compensation",
+              "description": "Adds 0.2 mm to the total slot width for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
+              "default": true
             },
             "place_beside": {
               "type": "boolean",
@@ -931,6 +943,12 @@
               "default": 3,
               "minimum": 2,
               "maximum": 8
+            },
+            "length_compensation": {
+              "type": "boolean",
+              "title": "Length compensation",
+              "description": "Adds 0.2 mm to the total slot width for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
+              "default": true
             },
             "place_beside": {
               "type": "boolean",
@@ -1627,6 +1645,20 @@
                   "clip_a",
                   "clip",
                   "locker",
+                  "clip_m4"
+                ]
+              }
+            },
+            "length_compensation": {
+              "type": "boolean",
+              "title": "Length compensation",
+              "description": "Adds 0.2 mm to the total slot width for each length step above 2 (length 3: +0.2 mm; length 4: +0.4 mm).",
+              "default": true,
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "in": [
+                  "clip_a",
+                  "clip",
                   "clip_m4"
                 ]
               }

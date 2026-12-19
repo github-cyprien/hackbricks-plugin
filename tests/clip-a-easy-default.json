@@ -1,6 +1,6 @@
 {
   "entry": "attach",
-  "description": "Clip A defaults to Easy, widening the slot by 0.4 mm overall.",
+  "description": "Clip A defaults both Easy and Length compensation to on; length 2 gets the fixed 0.4 mm Easy widening and no length-based addition.",
   "params": {
     "remember": false,
     "type": "clip_a",
@@ -11,7 +11,8 @@
       "result": {
         "type": "clip_a",
         "length": 2,
-        "easy": true
+        "easy": true,
+        "length_compensation": true
       }
     },
     "model": {

@@ -1,17 +1,20 @@
 {
   "entry": "attach",
-  "description": "Clip A 8 standard: the longest clip-A with the original narrow slot over the full length.",
+  "description": "Clip A 8 standard: the longest clip-A with Easy and length compensation disabled, preserving the original narrow slot.",
   "params": {
     "remember": false,
     "type": "clip_a",
     "length": 8,
-    "easy": false
+    "easy": false,
+    "length_compensation": false
   },
   "expect": {
     "reply": {
       "result": {
         "type": "clip_a",
         "length": 8,
+        "easy": false,
+        "length_compensation": false,
         "body": "HackBrick Clip A 8",
         "component": "HackBrick Clip A 8"
       }

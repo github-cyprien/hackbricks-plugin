@@ -1,0 +1,21 @@
+{
+  "entry": "attach",
+  "description": "M4 clip length 6 uses the default length compensation, adding 0.8 mm total slot width alongside its screw hole.",
+  "params": {
+    "remember": false,
+    "type": "clip_m4",
+    "length": 6
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "type": "clip_m4",
+        "length": 6,
+        "length_compensation": true
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

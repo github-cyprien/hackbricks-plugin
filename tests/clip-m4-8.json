@@ -1,16 +1,18 @@
 {
   "entry": "attach",
-  "description": "Clip M4 8: the longest clip-m4, 32 mm long, with the hole and countersink through it.",
+  "description": "Clip M4 8: the longest clip-m4, 32 mm long, with length compensation disabled and the hole and countersink through it.",
   "params": {
     "remember": false,
     "type": "clip_m4",
-    "length": 8
+    "length": 8,
+    "length_compensation": false
   },
   "expect": {
     "reply": {
       "result": {
         "type": "clip_m4",
         "length": 8,
+        "length_compensation": false,
         "body": "HackBrick Clip M4 8",
         "component": "HackBrick Clip M4 8"
       }

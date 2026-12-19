@@ -1,16 +1,18 @@
 {
   "entry": "attach",
-  "description": "Clip 8: the longest clip, 32 mm long, to exercise the slot taper over the full length.",
+  "description": "Clip 8: the longest clip, 32 mm long, with length compensation disabled to preserve the standard slot.",
   "params": {
     "remember": false,
     "type": "clip",
-    "length": 8
+    "length": 8,
+    "length_compensation": false
   },
   "expect": {
     "reply": {
       "result": {
         "type": "clip",
         "length": 8,
+        "length_compensation": false,
         "body": "HackBrick Clip 8",
         "component": "HackBrick Clip 8"
       }

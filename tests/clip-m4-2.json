@@ -11,6 +11,7 @@
       "result": {
         "type": "clip_m4",
         "length": 2,
+        "length_compensation": true,
         "body": "HackBrick Clip M4 2",
         "component": "HackBrick Clip M4 2"
       }

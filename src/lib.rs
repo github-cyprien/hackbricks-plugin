@@ -1404,7 +1404,8 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
             "nut_easy" | "nut_hex" => &["height", "strong", "place_beside"],
             "locker" => &["length", "strong", "place_beside"],
             "screw_easy" | "screw_slot" => &["length", "smooth_length", "place_beside"],
-            "clip_a" => &["length", "easy", "place_beside"],
+            "clip_a" => &["length", "easy", "length_compensation", "place_beside"],
+            "clip" | "clip_m4" => &["length", "length_compensation", "place_beside"],
             _ => &["length", "place_beside"],
         },
         "gears" => &["teeth_a", "paired", "teeth_b", "place_beside"],
@@ -2497,6 +2498,7 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
             "clip_a",
             false,
             flag(params, "easy", true)?,
+            flag(params, "length_compensation", true)?,
             place,
         ),
         "clip" => make_clip_piece(
@@ -2506,6 +2508,7 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
             "clip",
             false,
             false,
+            flag(params, "length_compensation", true)?,
             place,
         ),
         "locker" => {
@@ -2519,6 +2522,7 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
             "clip_m4",
             true,
             false,
+            flag(params, "length_compensation", true)?,
             place,
         ),
         _ => Err(invalid("type", format!("no attach type `{kind}`"))),
@@ -2647,6 +2651,12 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
         "clip_a" | "clip" | "clip_m4" => {
             let length = count_range(params, "length", 3, 2, 8)?;
             let easy = kind == "clip_a" && flag(params, "easy", true)?;
+            let length_compensation = flag(params, "length_compensation", true)?;
+            let compensation = if length_compensation {
+                0.2 * length.saturating_sub(2) as f64
+            } else {
+                0.0
+            };
             let (spec, family) = match kind {
                 "clip" => (&CLIP_X, "Clip"),
                 "clip_m4" => (&CLIP_A, "Clip M4"),
@@ -2654,8 +2664,14 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
             };
             let spec = if easy {
                 ClipSpec {
-                    slot_bottom: spec.slot_bottom + 0.4,
-                    slot_top: spec.slot_top + 0.4,
+                    slot_bottom: spec.slot_bottom + (if easy { 0.4 } else { 0.0 }) + compensation,
+                    slot_top: spec.slot_top + (if easy { 0.4 } else { 0.0 }) + compensation,
+                    ..*spec
+                }
+            } else if compensation > 0.0 {
+                ClipSpec {
+                    slot_bottom: spec.slot_bottom + compensation,
+                    slot_top: spec.slot_top + compensation,
                     ..*spec
                 }
             } else {
@@ -2726,6 +2742,9 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
             });
             if kind == "clip_a" {
                 result["easy"] = json!(easy);
+            }
+            if matches!(kind, "clip_a" | "clip" | "clip_m4") {
+                result["length_compensation"] = json!(length_compensation);
             }
             Ok(result.to_string())
         }
@@ -2913,6 +2932,7 @@ fn make_clip_piece(
     kind: &str,
     m4: bool,
     easy: bool,
+    length_compensation: bool,
     place: bool,
 ) -> Result<String, PluginError> {
     let h = 4.0 * length as f64;
@@ -2965,7 +2985,13 @@ fn make_clip_piece(
     // |y| = p(x), leaving the tapered slot.
     let x0 = -h / 2.0 + CLIP_SLOT_OFFSET;
     let run_x = h - 1.5;
-    let slot_extra = if easy { 0.4 } else { 0.0 };
+    let easy_extra = if easy { 0.4 } else { 0.0 };
+    let length_extra = if length_compensation {
+        0.2 * length.saturating_sub(2) as f64
+    } else {
+        0.0
+    };
+    let slot_extra = easy_extra + length_extra;
     let half0 = (spec.slot_bottom + slot_extra) / 2.0;
     let half1 = (spec.slot_top + slot_extra) / 2.0;
     let beta = ((half1 - half0) / run_x).atan().to_degrees();
@@ -3087,6 +3113,9 @@ fn make_clip_piece(
     });
     if kind == "clip_a" {
         result["easy"] = json!(easy);
+    }
+    if matches!(kind, "clip_a" | "clip" | "clip_m4") {
+        result["length_compensation"] = json!(length_compensation);
     }
     Ok(result.to_string())
 }

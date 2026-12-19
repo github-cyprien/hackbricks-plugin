@@ -5,7 +5,8 @@
     "remember": false,
     "type": "clip_a",
     "length": 2,
-    "easy": false
+    "easy": false,
+    "length_compensation": false
   },
   "expect": {
     "reply": {
@@ -13,6 +14,7 @@
         "type": "clip_a",
         "length": 2,
         "easy": false,
+        "length_compensation": false,
         "body": "HackBrick Clip A 2",
         "component": "HackBrick Clip A 2"
       }
