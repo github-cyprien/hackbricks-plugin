@@ -345,7 +345,7 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     let body = unique_body_name("Motors SG90", layout)?;
 
     let brick_positions =
-        sg90_brick_positions(brick_pattern, grid_x, support_start, support_length);
+        sg90_brick_positions(brick_pattern, grid_x, support_start, support_length, support_y);
     build_sg90_motor_body(
         &body,
         grid_x,
@@ -525,14 +525,15 @@ fn sg90_brick_positions(
     grid_x: f64,
     support_start: f64,
     support_length: f64,
+    support_y: f64,
 ) -> Vec<[f64; 2]> {
     let side_x = [4.0, grid_x - 4.0];
     let side_rows = [4.0, 12.0, 20.0];
     let mut positions = Vec::new();
     if pattern == "sides" {
         for x in side_x {
-            // Shift the 16 mm pair along Y to align its centre with the green-axis reference.
-            positions.extend([12.0, 20.0].map(|y| [x, y]));
+            // The two 8 mm bricks share the support's 16 mm Y extent exactly.
+            positions.extend([support_y + 4.0, support_y + 12.0].map(|y| [x, y]));
         }
     }
     if pattern == "front" {
