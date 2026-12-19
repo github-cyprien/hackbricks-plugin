@@ -1,0 +1,35 @@
+{
+  "entry": "motors",
+  "description": "The SG90 support fits a 3×5×3 layout, with its shaft axis centered on a brick hole, and is fused to the two brick rails as one solid.",
+  "params": {
+    "remember": false,
+    "motor": "sg90",
+    "layout": "3-5-3",
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "motor": "sg90",
+        "layout": "3-5-3",
+        "grid": [3, 5, 3],
+        "bricks": 18,
+        "body": "HackBrick Motors SG90 3-5-3",
+        "component": "HackBrick Motors SG90 3-5-3",
+        "offset": [0, 0]
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "HackBrick Motors SG90 3-5-3",
+          "bbox": {
+            "min": [0, 0, 0],
+            "max": [40, 24, 12]
+          }
+        }
+      ]
+    }
+  }
+}

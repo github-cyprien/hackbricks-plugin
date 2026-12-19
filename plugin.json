@@ -2,7 +2,7 @@
   "id": "hackbricks",
   "name": "HackBricks",
   "version": "0.8.8",
-  "description": "Adds HackBricks parts, mounts, hardware, flexible springs, four customizable covers, and native module-1 spur gears (16–64 teeth; 4 mm thick). Single gears have mounting holes; pairs use matching center distance. Needs SolidCraft 0.60.",
+  "description": "Adds HackBricks parts, hardware, SG90 motor support, gears, springs and covers. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
     "github": "github-cyprien/hackbricks-plugin"
@@ -1076,6 +1076,60 @@
         ]
       },
       {
+        "name": "motors",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "Motors",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "remember": {
+              "type": "boolean",
+              "title": "Use last settings",
+              "default": true,
+              "description": "Reuse the last motor support settings saved in this design."
+            },
+            "motor": {
+              "type": "string",
+              "title": "Motor",
+              "default": "sg90",
+              "oneOf": [
+                {
+                  "const": "sg90",
+                  "title": "SG90 servo"
+                }
+              ]
+            },
+            "layout": {
+              "type": "string",
+              "title": "Brick layout",
+              "description": "Three bricks wide and three layers high; choose four or five bricks along the SG90 axis.",
+              "default": "3-4-3",
+              "enum": ["3-4-3", "3-5-3"]
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the complete motor support in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "menu",
+            "name": "Ext",
+            "label": "Motors"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Motors"
+          }
+        ]
+      },
+      {
         "name": "cover",
         "effect": "edit",
         "dialog_hook": true,
@@ -1632,6 +1686,7 @@
         "entries": [
           "gears",
           "spring",
+          "motors",
           "cover"
         ],
         "icon": "assets/icons/puzzle.svg",

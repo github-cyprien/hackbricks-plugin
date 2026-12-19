@@ -17,6 +17,9 @@ hardware directly in your SolidCraft document.
 - **Gears:** Create native module-1 spur gears with 16, 32, 48, or 64 teeth, alone or in a pair.
   Gears are 4 mm thick, with 8 mm-spaced HackBricks mounting holes on single gears. A pair is
   fused into one body. The native tooth profile is a printable trapezoidal approximation.
+- **Motor support:** Create a parametric SG90 servo cradle with two integrated brick rails in a
+  3×4×3 (32×24×12 mm) or 3×5×3 (40×24×12 mm) layout. The shaft axis sits between brick holes in
+  the 3×4×3 version and on a brick hole in the 3×5×3 version.
 - **Spring:** Create a flexible sinusoidal section between two rows of standard HackBricks. Set the
   number of end cubes and the spring length in 8 mm modules. The spring follows a 7.2 mm wave and
   is 4 mm thick.

@@ -173,6 +173,7 @@ impl Guest for Plugin {
             "attach" => make_attach(&params),
             "gears" => make_gears(&params),
             "spring" => make_spring(&params),
+            "motors" => make_motors(&params),
             "cover" => make_cover(&params),
             _ => unreachable!("route_entry only returns known operations"),
         }?;
@@ -205,6 +206,7 @@ fn route_entry(entry: &str) -> Option<(&'static str, Option<&'static str>)> {
         "attach-clip-m4" => ("attach", Some("clip_m4")),
         "gears" => ("gears", None),
         "spring" => ("spring", None),
+        "motors" => ("motors", None),
         "cover" => ("cover", None),
         _ => return None,
     };
@@ -303,6 +305,217 @@ fn make_spring(params: &Value) -> Result<String, PluginError> {
         "offset": offset,
     })
     .to_string())
+}
+
+/// Builds the parametric SG90 cradle and the two brick rails that attach it to a 3×N×3 grid.
+fn make_motors(params: &Value) -> Result<String, PluginError> {
+    let motor = params
+        .get("motor")
+        .and_then(Value::as_str)
+        .unwrap_or("sg90")
+        .to_ascii_lowercase();
+    if motor != "sg90" {
+        return Err(invalid("motor", "must be SG90"));
+    }
+    let layout = params
+        .get("layout")
+        .and_then(Value::as_str)
+        .unwrap_or("3-4-3");
+    let (middle, support_length) = match layout {
+        "3-4-3" => (4_u32, 16.0),
+        "3-5-3" => (5_u32, 24.0),
+        _ => return Err(invalid("layout", "must be 3-4-3 or 3-5-3")),
+    };
+    let place = flag(params, "place_beside", true)?;
+    let preview = is_preview()?;
+    let grid_x = middle as f64 * BRICK_SIZE;
+    let grid_y = 3.0 * BRICK_SIZE;
+    let support_start = grid_x / 2.0 - support_length / 2.0;
+    // The local shaft centre is (support_length/2, 5.5); align it with the middle row of the grid.
+    let support_y = grid_y / 2.0 - 5.5;
+    let body = unique_body_name("Motors SG90", layout)?;
+
+    build_sg90_motor_body(
+        &body,
+        grid_x,
+        support_start,
+        support_length,
+        support_y,
+        preview,
+    )?;
+    let offset = into_component(
+        &body,
+        Settle {
+            place,
+            align_y: false,
+            ground_z: true,
+        },
+    )?;
+    Ok(json!({
+        "motor": "sg90",
+        "layout": layout,
+        "grid": [3, middle, 3],
+        "bricks": 18,
+        "body": body,
+        "component": body,
+        "offset": offset,
+        "preview": preview,
+    })
+    .to_string())
+}
+
+/// Builds the U-shaped support from editable boxes and cuts, then joins two 3×3 brick rails.
+/// The dimensions follow the two supplied STL references: 16 or 24 mm long, 16 mm wide,
+/// 8 mm high, with a 3 mm shaft opening at the layout-dependent X position.
+fn build_sg90_motor_body(
+    body: &str,
+    grid_x: f64,
+    support_start: f64,
+    support_length: f64,
+    support_y: f64,
+    preview: bool,
+) -> Result<(), PluginError> {
+    const SUPPORT_Y: f64 = 16.0;
+    const RAIL: f64 = 1.9;
+    const PLATE_Y: f64 = 8.0;
+    const PLATE_Z: f64 = 6.9;
+    const SUPPORT_Z: f64 = 8.0;
+
+    cover_box(
+        body,
+        support_length - 2.0 * RAIL + 0.02,
+        PLATE_Y,
+        PLATE_Z,
+        [
+            support_start + support_length / 2.0,
+            support_y + PLATE_Y / 2.0,
+            PLATE_Z / 2.0,
+        ],
+    )?;
+
+    let left_rail = format!("{body} support left rail");
+    cover_box(
+        &left_rail,
+        RAIL,
+        SUPPORT_Y,
+        SUPPORT_Z,
+        [
+            support_start + RAIL / 2.0,
+            support_y + SUPPORT_Y / 2.0,
+            SUPPORT_Z / 2.0,
+        ],
+    )?;
+    let right_rail = format!("{body} support right rail");
+    cover_box(
+        &right_rail,
+        RAIL,
+        SUPPORT_Y,
+        SUPPORT_Z,
+        [
+            support_start + support_length - RAIL / 2.0,
+            support_y + SUPPORT_Y / 2.0,
+            SUPPORT_Z / 2.0,
+        ],
+    )?;
+
+    // Two outer columns form the pair of surrounding brick rails. A tiny hidden overlap makes
+    // each rail a reliable single solid with the support while keeping the 8 mm grid outside.
+    let brick_rail_width = BRICK_SIZE + 0.05;
+    let left_bricks = format!("{body} bricks left");
+    cover_box(
+        &left_bricks,
+        brick_rail_width,
+        grid_y_motor(),
+        3.0 * BRICK_HEIGHT,
+        [brick_rail_width / 2.0, 12.0, 6.0],
+    )?;
+    let right_bricks = format!("{body} bricks right");
+    cover_box(
+        &right_bricks,
+        brick_rail_width,
+        grid_y_motor(),
+        3.0 * BRICK_HEIGHT,
+        [grid_x - brick_rail_width / 2.0, 12.0, 6.0],
+    )?;
+    join(
+        body,
+        &[
+            left_rail.as_str(),
+            right_rail.as_str(),
+            left_bricks.as_str(),
+            right_bricks.as_str(),
+        ],
+    )?;
+
+    let shaft_x = grid_x / 2.0;
+    let shaft_y = 12.0;
+    if preview {
+        run(
+            "solid.cylinder",
+            json!({
+                "radius": 2.0,
+                "height": PLATE_Z + 2.0,
+                "base": [shaft_x, shaft_y, -1.0],
+                "axis": "Z",
+                "operation": "cut",
+                "targets": [body],
+            }),
+        )?;
+    } else {
+        run(
+            "solid.cylinder",
+            json!({
+                "radius": 1.5,
+                "height": PLATE_Z,
+                "base": [shaft_x, shaft_y, 0.0],
+                "axis": "Z",
+                "operation": "cut",
+                "targets": [body],
+            }),
+        )?;
+        run(
+            "solid.cone",
+            json!({
+                "radius": 2.0,
+                "top_radius": 1.5,
+                "height": 0.5,
+                "base": [shaft_x, shaft_y, 0.0],
+                "axis": "Z",
+                "operation": "cut",
+                "targets": [body],
+            }),
+        )?;
+        run(
+            "solid.cone",
+            json!({
+                "radius": 1.5,
+                "top_radius": 2.0,
+                "height": 0.5,
+                "base": [shaft_x, shaft_y, PLATE_Z - 0.5],
+                "axis": "Z",
+                "operation": "cut",
+                "targets": [body],
+            }),
+        )?;
+    }
+
+    for x in [4.0, grid_x - 4.0] {
+        for y in [4.0, 12.0, 20.0] {
+            for z in [2.0, 6.0, 10.0] {
+                let center = [x, y, z];
+                if preview {
+                    preview_hole(body, center)?;
+                } else {
+                    hole(body, center)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn grid_y_motor() -> f64 {
+    3.0 * BRICK_SIZE
 }
 
 /// Builds one of the four cover styles shown in the Ext selector.
@@ -1001,6 +1214,7 @@ fn selector_field(entry: &str) -> Option<&'static str> {
     match entry {
         "part" => Some("family"),
         "attach" => Some("type"),
+        "motors" => Some("motor"),
         "cover" => Some("cover_type"),
         _ => None,
     }
@@ -1015,6 +1229,10 @@ fn settings_key(entry: &str, params: &Value) -> Option<String> {
             .unwrap_or("screw_easy"),
         "gears" => "gears",
         "spring" => "spring",
+        "motors" => params
+            .get("motor")
+            .and_then(Value::as_str)
+            .unwrap_or("sg90"),
         "cover" => params
             .get("cover_type")
             .and_then(Value::as_str)
@@ -1028,6 +1246,7 @@ fn last_settings_key(entry: &str) -> Option<&'static str> {
     match entry {
         "part" => Some("io.hackbricks.settings.part.last"),
         "attach" => Some("io.hackbricks.settings.attach.last"),
+        "motors" => Some("io.hackbricks.settings.motors.last"),
         "cover" => Some("io.hackbricks.settings.cover.last"),
         _ => None,
     }
@@ -1051,6 +1270,13 @@ fn setting_kind(entry: &str, params: &Value) -> Option<String> {
         ),
         "gears" => Some("gears".to_string()),
         "spring" => Some("spring".to_string()),
+        "motors" => Some(
+            params
+                .get("motor")
+                .and_then(Value::as_str)
+                .unwrap_or("sg90")
+                .to_string(),
+        ),
         "cover" => Some(
             params
                 .get("cover_type")
@@ -1091,6 +1317,11 @@ fn initial_dialog_values(entry: &str, params: &Value) -> bool {
             params.get("before").and_then(Value::as_i64) == Some(2)
                 && params.get("spring_length").and_then(Value::as_i64) == Some(3)
                 && params.get("after").and_then(Value::as_i64) == Some(2)
+                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
+        }
+        "motors" => {
+            params.get("motor").and_then(Value::as_str) == Some("sg90")
+                && params.get("layout").and_then(Value::as_str) == Some("3-4-3")
                 && params.get("place_beside").and_then(Value::as_bool) == Some(true)
         }
         "cover" => {
@@ -1134,6 +1365,7 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
         },
         "gears" => &["teeth_a", "paired", "teeth_b", "place_beside"],
         "spring" => &["before", "spring_length", "after", "place_beside"],
+        "motors" => &["layout", "place_beside"],
         "cover" => &[
             "length",
             "width",
