@@ -528,7 +528,6 @@ fn sg90_brick_positions(
     support_y: f64,
 ) -> Vec<[f64; 2]> {
     let side_x = [4.0, grid_x - 4.0];
-    let side_rows = [4.0, 12.0, 20.0];
     let mut positions = Vec::new();
     if pattern == "sides" {
         for x in side_x {
@@ -541,11 +540,15 @@ fn sg90_brick_positions(
             .map(|x| [x, 4.0]));
     }
     if pattern == "around" {
-        for x in side_x {
-            positions.extend(side_rows.map(|y| [x, y]));
+        let around_x = [
+            side_x[0],
+            support_start + 4.0,
+            support_start + support_length - 4.0,
+            side_x[1],
+        ];
+        for y in [support_y + 4.0, support_y + 12.0] {
+            positions.extend(around_x.map(|x| [x, y]));
         }
-        positions.extend([support_start + 4.0, support_start + support_length - 4.0]
-            .map(|x| [x, 4.0]));
     }
     positions
 }
