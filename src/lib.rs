@@ -540,14 +540,9 @@ fn sg90_brick_positions(
             .map(|x| [x, 4.0]));
     }
     if pattern == "around" {
-        let around_x = [
-            side_x[0],
-            support_start + 4.0,
-            support_start + support_length - 4.0,
-            side_x[1],
-        ];
-        for y in [support_y + 4.0, support_y + 12.0] {
-            positions.extend(around_x.map(|x| [x, y]));
+        // Eight bricks form two outer rails; never place bricks in the cradle interior.
+        for x in side_x {
+            positions.extend([0.0, 8.0, 16.0, 24.0].map(|y| [x, y]));
         }
     }
     positions
