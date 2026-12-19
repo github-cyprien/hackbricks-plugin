@@ -555,7 +555,7 @@ fn sg90_brick_positions(
         for x in side_x {
             positions.extend(side_rows.map(|y| [x, y]));
         }
-        positions.extend(back_x.into_iter().skip(1).map(|x| [x, 4.0]));
+        positions.push([grid_x / 2.0, 4.0]);
     }
     positions
 }
