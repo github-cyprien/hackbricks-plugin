@@ -453,12 +453,10 @@ fn build_sg90_motor_body(
             } else {
                 *x
             };
-            cover_box(
+            brick_up(
                 &brick,
-                BRICK_SIZE + seam_overlap,
-                BRICK_SIZE,
-                BRICK_HEIGHT,
                 [brick_x, *y, (layer as f64 + 0.5) * BRICK_HEIGHT],
+                preview,
             )?;
             tools.push(brick);
         }
@@ -518,16 +516,6 @@ fn build_sg90_motor_body(
         )?;
     }
 
-    for [x, y] in brick_positions {
-        for layer in 0..layers {
-            let center = [*x, *y, (layer as f64 + 0.5) * BRICK_HEIGHT];
-            if preview {
-                preview_hole(body, center)?;
-            } else {
-                hole(body, center)?;
-            }
-        }
-    }
     Ok(())
 }
 
@@ -540,7 +528,6 @@ fn sg90_brick_positions(
 ) -> Vec<[f64; 2]> {
     let side_x = [4.0, grid_x - 4.0];
     let side_rows = [4.0, 12.0, 20.0];
-    let back_x = [4.0, grid_x / 2.0, grid_x - 4.0];
     let mut positions = Vec::new();
     if pattern == "sides" {
         for x in side_x {
