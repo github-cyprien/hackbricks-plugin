@@ -531,7 +531,7 @@ fn build_sg90_motor_body(
     Ok(())
 }
 
-/// The two outer grid columns hold the side pairs; the inside pair goes at the open front/back.
+/// Bricks stay outside the U-shaped cradle; the mouth at +Y is kept clear for every pattern.
 fn sg90_brick_positions(
     pattern: &str,
     grid_x: f64,
@@ -539,21 +539,23 @@ fn sg90_brick_positions(
     support_length: f64,
 ) -> Vec<[f64; 2]> {
     let side_x = [4.0, grid_x - 4.0];
-    let side_rows = [4.0, 20.0];
-    let inner_x = [support_start + 4.0, support_start + support_length - 4.0];
+    let side_rows = [4.0, 12.0, 20.0];
+    let back_x = [4.0, grid_x / 2.0, grid_x - 4.0];
     let mut positions = Vec::new();
-    if pattern == "sides" || pattern == "around" {
+    if pattern == "sides" {
         for x in side_x {
-            for y in side_rows {
-                positions.push([x, y]);
-            }
+            positions.extend([4.0, 20.0].map(|y| [x, y]));
         }
     }
-    if pattern == "front" || pattern == "around" {
-        positions.extend(inner_x.map(|x| [x, 20.0]));
+    if pattern == "front" {
+        positions.extend([support_start + 4.0, support_start + support_length - 4.0]
+            .map(|x| [x, 4.0]));
     }
     if pattern == "around" {
-        positions.extend(inner_x.map(|x| [x, 4.0]));
+        for x in side_x {
+            positions.extend(side_rows.map(|y| [x, y]));
+        }
+        positions.extend(back_x.into_iter().skip(1).map(|x| [x, 4.0]));
     }
     positions
 }
