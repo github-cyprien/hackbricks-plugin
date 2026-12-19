@@ -339,10 +339,9 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     let place = flag(params, "place_beside", true)?;
     let preview = is_preview()?;
     let grid_x = middle as f64 * BRICK_SIZE;
-    let grid_y = 3.0 * BRICK_SIZE;
     let support_start = grid_x / 2.0 - support_length / 2.0;
-    // The local shaft centre is (support_length/2, 5.5); align it with the middle row of the grid.
-    let support_y = grid_y / 2.0 - 5.5;
+    // Start the cradle one brick row behind the front row; its shaft stays on the middle row at Y=12.
+    let support_y = BRICK_SIZE;
     let body = unique_body_name("Motors SG90", layout)?;
 
     let brick_positions = sg90_brick_positions(

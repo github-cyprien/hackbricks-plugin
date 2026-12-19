@@ -1128,7 +1128,7 @@
             "layout": {
               "type": "string",
               "title": "Brick layout",
-              "description": "Three bricks across; choose four or five along the SG90 axis.",
+              "description": "Three bricks across; choose four or five along the SG90 axis. The cradle starts at X=8 mm, Y=8 mm.",
               "default": "3-4-3",
               "enum": [
                 "3-4-3",

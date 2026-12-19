@@ -24,7 +24,8 @@ hardware directly in your SolidCraft document.
   the motor. The all-around row spans the 3×4 layout; on the 3×5 layout it skips the middle column
   to stay centred.
   One layer makes the central support 4 mm high; two layers make it 8 mm high. The shaft axis sits
-  between brick holes in the 3×4 layout and on a brick hole in the 3×5 layout.
+  between brick holes in the 3×4 layout and on a brick hole in the 3×5 layout. The cradle starts
+  at X=8 mm, Y=8 mm, keeping its front edge clear of the front brick row.
 - **Spring:** Create a flexible sinusoidal section between two rows of standard HackBricks. Set the
   number of end cubes and the spring length in 8 mm modules. The spring follows a 7.2 mm wave and
   is 4 mm thick.
