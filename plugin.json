@@ -826,7 +826,7 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "Clip",
+          "title": "Clip\u2060",
           "x-solidcraft-icon": "assets/icons/entries/attach-clip.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
