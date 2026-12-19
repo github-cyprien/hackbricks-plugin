@@ -308,7 +308,7 @@ fn make_spring(params: &Value) -> Result<String, PluginError> {
     .to_string())
 }
 
-/// Builds the parametric SG90 cradle and the two brick rails that attach it to a 3×N×3 grid.
+/// Builds the parametric SG90 cradle and its selectable brick pattern.
 fn make_motors(params: &Value) -> Result<String, PluginError> {
     let motor = params
         .get("motor")
@@ -327,6 +327,14 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         "3-5-3" => (5_u32, 24.0),
         _ => return Err(invalid("layout", "must be 3-4-3 or 3-5-3")),
     };
+    let layers = count_range(params, "layers", 2, 1, 2)?;
+    let brick_pattern = params
+        .get("brick_pattern")
+        .and_then(Value::as_str)
+        .unwrap_or("around");
+    if !["sides", "front", "around"].contains(&brick_pattern) {
+        return Err(invalid("brick_pattern", "must be sides, front or around"));
+    }
     let place = flag(params, "place_beside", true)?;
     let preview = is_preview()?;
     let grid_x = middle as f64 * BRICK_SIZE;
@@ -336,12 +344,16 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     let support_y = grid_y / 2.0 - 5.5;
     let body = unique_body_name("Motors SG90", layout)?;
 
+    let brick_positions =
+        sg90_brick_positions(brick_pattern, grid_x, support_start, support_length);
     build_sg90_motor_body(
         &body,
         grid_x,
         support_start,
         support_length,
         support_y,
+        layers,
+        &brick_positions,
         preview,
     )?;
     let offset = into_component(
@@ -355,8 +367,10 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     Ok(json!({
         "motor": "sg90",
         "layout": layout,
-        "grid": [3, middle, 3],
-        "bricks": 18,
+        "grid": [3, middle, layers],
+        "layers": layers,
+        "brick_pattern": brick_pattern,
+        "bricks": brick_positions.len() as u32 * layers,
         "body": body,
         "component": body,
         "offset": offset,
@@ -365,32 +379,35 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     .to_string())
 }
 
-/// Builds the U-shaped support from editable boxes and cuts, then joins two 3×3 brick rails.
+/// Builds the U-shaped support from editable boxes and cuts, then joins the selected standard bricks.
 /// The dimensions follow the two supplied STL references: 16 or 24 mm long, 16 mm wide,
-/// 8 mm high, with a 3 mm shaft opening at the layout-dependent X position.
+/// 4 or 8 mm high, with a 3 mm shaft opening at the layout-dependent X position.
 fn build_sg90_motor_body(
     body: &str,
     grid_x: f64,
     support_start: f64,
     support_length: f64,
     support_y: f64,
+    layers: u32,
+    brick_positions: &[[f64; 2]],
     preview: bool,
 ) -> Result<(), PluginError> {
     const SUPPORT_Y: f64 = 16.0;
     const RAIL: f64 = 1.9;
     const PLATE_Y: f64 = 8.0;
-    const PLATE_Z: f64 = 6.9;
-    const SUPPORT_Z: f64 = 8.0;
+    const RAIL_TOP_STEP: f64 = 1.1;
+    let support_z = layers as f64 * BRICK_HEIGHT;
+    let plate_z = support_z - RAIL_TOP_STEP;
 
     cover_box(
         body,
         support_length - 2.0 * RAIL + 0.02,
         PLATE_Y,
-        PLATE_Z,
+        plate_z,
         [
             support_start + support_length / 2.0,
             support_y + PLATE_Y / 2.0,
-            PLATE_Z / 2.0,
+            plate_z / 2.0,
         ],
     )?;
 
@@ -399,11 +416,11 @@ fn build_sg90_motor_body(
         &left_rail,
         RAIL,
         SUPPORT_Y,
-        SUPPORT_Z,
+        support_z,
         [
             support_start + RAIL / 2.0,
             support_y + SUPPORT_Y / 2.0,
-            SUPPORT_Z / 2.0,
+            support_z / 2.0,
         ],
     )?;
     let right_rail = format!("{body} support right rail");
@@ -411,42 +428,43 @@ fn build_sg90_motor_body(
         &right_rail,
         RAIL,
         SUPPORT_Y,
-        SUPPORT_Z,
+        support_z,
         [
             support_start + support_length - RAIL / 2.0,
             support_y + SUPPORT_Y / 2.0,
-            SUPPORT_Z / 2.0,
+            support_z / 2.0,
         ],
     )?;
 
-    // Two outer columns form the pair of surrounding brick rails. A tiny hidden overlap makes
-    // each rail a reliable single solid with the support while keeping the 8 mm grid outside.
-    let brick_rail_width = BRICK_SIZE + 0.05;
-    let left_bricks = format!("{body} bricks left");
-    cover_box(
-        &left_bricks,
-        brick_rail_width,
-        grid_y_motor(),
-        3.0 * BRICK_HEIGHT,
-        [brick_rail_width / 2.0, 12.0, 6.0],
-    )?;
-    let right_bricks = format!("{body} bricks right");
-    cover_box(
-        &right_bricks,
-        brick_rail_width,
-        grid_y_motor(),
-        3.0 * BRICK_HEIGHT,
-        [grid_x - brick_rail_width / 2.0, 12.0, 6.0],
-    )?;
-    join(
-        body,
-        &[
-            left_rail.as_str(),
-            right_rail.as_str(),
-            left_bricks.as_str(),
-            right_bricks.as_str(),
-        ],
-    )?;
+    let mut tools = vec![left_rail, right_rail];
+    for (index, [x, y]) in brick_positions.iter().enumerate() {
+        for layer in 0..layers {
+            let brick = format!("{body} brick {} {}", index + 1, layer + 1);
+            let seam_overlap =
+                if (*x - 4.0).abs() < f64::EPSILON || (*x - (grid_x - 4.0)).abs() < f64::EPSILON {
+                    0.02
+                } else {
+                    0.0
+                };
+            let brick_x = if (*x - 4.0).abs() < f64::EPSILON {
+                *x + seam_overlap / 2.0
+            } else if (*x - (grid_x - 4.0)).abs() < f64::EPSILON {
+                *x - seam_overlap / 2.0
+            } else {
+                *x
+            };
+            cover_box(
+                &brick,
+                BRICK_SIZE + seam_overlap,
+                BRICK_SIZE,
+                BRICK_HEIGHT,
+                [brick_x, *y, (layer as f64 + 0.5) * BRICK_HEIGHT],
+            )?;
+            tools.push(brick);
+        }
+    }
+    let refs: Vec<&str> = tools.iter().map(String::as_str).collect();
+    join(body, &refs)?;
 
     let shaft_x = grid_x / 2.0;
     let shaft_y = 12.0;
@@ -455,7 +473,7 @@ fn build_sg90_motor_body(
             "solid.cylinder",
             json!({
                 "radius": 2.0,
-                "height": PLATE_Z + 2.0,
+                "height": plate_z + 2.0,
                 "base": [shaft_x, shaft_y, -1.0],
                 "axis": "Z",
                 "operation": "cut",
@@ -467,7 +485,7 @@ fn build_sg90_motor_body(
             "solid.cylinder",
             json!({
                 "radius": 1.5,
-                "height": PLATE_Z,
+                "height": plate_z,
                 "base": [shaft_x, shaft_y, 0.0],
                 "axis": "Z",
                 "operation": "cut",
@@ -492,7 +510,7 @@ fn build_sg90_motor_body(
                 "radius": 1.5,
                 "top_radius": 2.0,
                 "height": 0.5,
-                "base": [shaft_x, shaft_y, PLATE_Z - 0.5],
+                "base": [shaft_x, shaft_y, plate_z - 0.5],
                 "axis": "Z",
                 "operation": "cut",
                 "targets": [body],
@@ -500,23 +518,44 @@ fn build_sg90_motor_body(
         )?;
     }
 
-    for x in [4.0, grid_x - 4.0] {
-        for y in [4.0, 12.0, 20.0] {
-            for z in [2.0, 6.0, 10.0] {
-                let center = [x, y, z];
-                if preview {
-                    preview_hole(body, center)?;
-                } else {
-                    hole(body, center)?;
-                }
+    for [x, y] in brick_positions {
+        for layer in 0..layers {
+            let center = [*x, *y, (layer as f64 + 0.5) * BRICK_HEIGHT];
+            if preview {
+                preview_hole(body, center)?;
+            } else {
+                hole(body, center)?;
             }
         }
     }
     Ok(())
 }
 
-fn grid_y_motor() -> f64 {
-    3.0 * BRICK_SIZE
+/// The two outer grid columns hold the side pairs; the inside pair goes at the open front/back.
+fn sg90_brick_positions(
+    pattern: &str,
+    grid_x: f64,
+    support_start: f64,
+    support_length: f64,
+) -> Vec<[f64; 2]> {
+    let side_x = [4.0, grid_x - 4.0];
+    let side_rows = [4.0, 20.0];
+    let inner_x = [support_start + 4.0, support_start + support_length - 4.0];
+    let mut positions = Vec::new();
+    if pattern == "sides" || pattern == "around" {
+        for x in side_x {
+            for y in side_rows {
+                positions.push([x, y]);
+            }
+        }
+    }
+    if pattern == "front" || pattern == "around" {
+        positions.extend(inner_x.map(|x| [x, 20.0]));
+    }
+    if pattern == "around" {
+        positions.extend(inner_x.map(|x| [x, 4.0]));
+    }
+    positions
 }
 
 /// Builds one of the four cover styles shown in the Ext selector.
@@ -1323,6 +1362,8 @@ fn initial_dialog_values(entry: &str, params: &Value) -> bool {
         "motors" => {
             params.get("motor").and_then(Value::as_str) == Some("sg90")
                 && params.get("layout").and_then(Value::as_str) == Some("3-4-3")
+                && params.get("layers").and_then(Value::as_i64) == Some(2)
+                && params.get("brick_pattern").and_then(Value::as_str) == Some("around")
                 && params.get("place_beside").and_then(Value::as_bool) == Some(true)
         }
         "cover" => {
@@ -1366,7 +1407,7 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
         },
         "gears" => &["teeth_a", "paired", "teeth_b", "place_beside"],
         "spring" => &["before", "spring_length", "after", "place_beside"],
-        "motors" => &["layout", "place_beside"],
+        "motors" => &["layout", "layers", "brick_pattern", "place_beside"],
         "cover" => &[
             "length",
             "width",

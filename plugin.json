@@ -1104,9 +1104,36 @@
             "layout": {
               "type": "string",
               "title": "Brick layout",
-              "description": "Three bricks wide and three layers high; choose four or five bricks along the SG90 axis.",
+              "description": "Three bricks across; choose four or five along the SG90 axis.",
               "default": "3-4-3",
               "enum": ["3-4-3", "3-5-3"]
+            },
+            "layers": {
+              "type": "integer",
+              "title": "Brick layers",
+              "description": "One layer makes the central support 4 mm high; two layers make it 8 mm high.",
+              "default": 2,
+              "enum": [1, 2]
+            },
+            "brick_pattern": {
+              "type": "string",
+              "title": "Brick placement",
+              "description": "The selected pattern repeats at each layer.",
+              "default": "around",
+              "oneOf": [
+                {
+                  "const": "sides",
+                  "title": "Sides only — two bricks on each side"
+                },
+                {
+                  "const": "front",
+                  "title": "Front only — two bricks"
+                },
+                {
+                  "const": "around",
+                  "title": "All around — eight bricks including corners"
+                }
+              ]
             },
             "place_beside": {
               "type": "boolean",

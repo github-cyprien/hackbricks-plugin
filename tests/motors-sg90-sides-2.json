@@ -1,0 +1,39 @@
+{
+  "entry": "motors",
+  "description": "The two-layer sides pattern places two bricks on each side of the SG90 support.",
+  "params": {
+    "remember": false,
+    "motor": "sg90",
+    "layout": "3-4-3",
+    "layers": 2,
+    "brick_pattern": "sides",
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "motor": "sg90",
+        "layout": "3-4-3",
+        "grid": [3, 4, 2],
+        "layers": 2,
+        "brick_pattern": "sides",
+        "bricks": 8,
+        "body": "HackBrick Motors SG90 3-4-3",
+        "component": "HackBrick Motors SG90 3-4-3",
+        "offset": [0, 0]
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "HackBrick Motors SG90 3-4-3",
+          "bbox": {
+            "min": [0, 0, 0],
+            "max": [32, 24, 8]
+          }
+        }
+      ]
+    }
+  }
+}
