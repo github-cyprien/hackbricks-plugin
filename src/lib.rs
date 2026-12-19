@@ -530,8 +530,7 @@ fn sg90_brick_positions(
     let side_rows = [4.0, 12.0, 20.0];
     let mut positions = Vec::new();
     if pattern == "sides" {
-        let pair_x = [grid_x / 2.0 - 4.0, grid_x / 2.0 + 4.0];
-        for x in pair_x {
+        for x in side_x {
             // Keep the pair centred along each side rail, away from the deleted end positions.
             positions.extend([8.0, 16.0].map(|y| [x, y]));
         }
