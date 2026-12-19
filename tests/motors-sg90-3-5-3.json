@@ -5,7 +5,7 @@
     "remember": false,
     "motor": "sg90",
     "layout": "3-5-3",
-    "layers": 2,
+    "layers": "2",
     "brick_pattern": "around",
     "place_beside": false
   },
@@ -14,13 +14,20 @@
       "result": {
         "motor": "sg90",
         "layout": "3-5-3",
-        "grid": [3, 5, 2],
+        "grid": [
+          3,
+          5,
+          2
+        ],
         "layers": 2,
         "brick_pattern": "around",
         "bricks": 16,
         "body": "HackBrick Motors SG90 3-5-3",
         "component": "HackBrick Motors SG90 3-5-3",
-        "offset": [0, 0]
+        "offset": [
+          0,
+          0
+        ]
       }
     },
     "model": {
@@ -29,8 +36,16 @@
         {
           "name": "HackBrick Motors SG90 3-5-3",
           "bbox": {
-            "min": [0, 0, 0],
-            "max": [40, 24, 8]
+            "min": [
+              0.01,
+              -4,
+              0
+            ],
+            "max": [
+              39.99,
+              28,
+              8
+            ]
           }
         }
       ]

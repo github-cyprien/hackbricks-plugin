@@ -344,8 +344,13 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     let support_y = grid_y / 2.0 - 5.5;
     let body = unique_body_name("Motors SG90", layout)?;
 
-    let brick_positions =
-        sg90_brick_positions(brick_pattern, grid_x, support_start, support_length, support_y);
+    let brick_positions = sg90_brick_positions(
+        brick_pattern,
+        grid_x,
+        support_start,
+        support_length,
+        support_y,
+    );
     build_sg90_motor_body(
         &body,
         grid_x,
@@ -536,8 +541,8 @@ fn sg90_brick_positions(
         }
     }
     if pattern == "front" {
-        positions.extend([support_start + 4.0, support_start + support_length - 4.0]
-            .map(|x| [x, 4.0]));
+        positions
+            .extend([support_start + 4.0, support_start + support_length - 4.0].map(|x| [x, 4.0]));
     }
     if pattern == "around" {
         // Eight bricks form two outer rails; never place bricks in the cradle interior.

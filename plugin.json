@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "description": "Adds HackBricks parts, hardware, SG90 motor support, gears, springs and covers. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -1106,14 +1106,20 @@
               "title": "Brick layout",
               "description": "Three bricks across; choose four or five along the SG90 axis.",
               "default": "3-4-3",
-              "enum": ["3-4-3", "3-5-3"]
+              "enum": [
+                "3-4-3",
+                "3-5-3"
+              ]
             },
             "layers": {
               "type": "string",
               "title": "Brick layers",
               "description": "One layer makes the central support 4 mm high; two layers make it 8 mm high.",
               "default": "2",
-              "enum": ["1", "2"]
+              "enum": [
+                "1",
+                "2"
+              ]
             },
             "brick_pattern": {
               "type": "string",
