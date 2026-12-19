@@ -531,7 +531,8 @@ fn sg90_brick_positions(
     let mut positions = Vec::new();
     if pattern == "sides" {
         for x in side_x {
-            positions.extend([4.0, 20.0].map(|y| [x, y]));
+            // Keep the pair centred along each side rail, away from the deleted end positions.
+            positions.extend([8.0, 16.0].map(|y| [x, y]));
         }
     }
     if pattern == "front" {
