@@ -1079,6 +1079,7 @@
         "name": "motors",
         "effect": "edit",
         "dialog_hook": true,
+        "host_ui": true,
         "input_schema": {
           "type": "object",
           "title": "Motors",
