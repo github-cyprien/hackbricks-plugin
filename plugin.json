@@ -1079,7 +1079,6 @@
         "name": "motors",
         "effect": "edit",
         "dialog_hook": true,
-        "host_ui": true,
         "input_schema": {
           "type": "object",
           "title": "Motors",
@@ -1110,11 +1109,11 @@
               "enum": ["3-4-3", "3-5-3"]
             },
             "layers": {
-              "type": "integer",
+              "type": "string",
               "title": "Brick layers",
               "description": "One layer makes the central support 4 mm high; two layers make it 8 mm high.",
-              "default": 2,
-              "enum": [1, 2]
+              "default": "2",
+              "enum": ["1", "2"]
             },
             "brick_pattern": {
               "type": "string",

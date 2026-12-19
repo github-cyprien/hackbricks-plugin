@@ -327,7 +327,7 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         "3-5-3" => (5_u32, 24.0),
         _ => return Err(invalid("layout", "must be 3-4-3 or 3-5-3")),
     };
-    let layers = count_range(params, "layers", 2, 1, 2)?;
+    let layers = motor_layer_count(params)?;
     let brick_pattern = params
         .get("brick_pattern")
         .and_then(Value::as_str)
@@ -1362,7 +1362,8 @@ fn initial_dialog_values(entry: &str, params: &Value) -> bool {
         "motors" => {
             params.get("motor").and_then(Value::as_str) == Some("sg90")
                 && params.get("layout").and_then(Value::as_str) == Some("3-4-3")
-                && params.get("layers").and_then(Value::as_i64) == Some(2)
+                && (params.get("layers").and_then(Value::as_i64) == Some(2)
+                    || params.get("layers").and_then(Value::as_str) == Some("2"))
                 && params.get("brick_pattern").and_then(Value::as_str) == Some("around")
                 && params.get("place_beside").and_then(Value::as_bool) == Some(true)
         }
@@ -3865,6 +3866,22 @@ fn count_range(
             }
             Ok(number as u32)
         }
+    }
+}
+
+/// Motor layer choices arrive as strings from the dialog, while older callers may send integers.
+fn motor_layer_count(params: &Value) -> Result<u32, PluginError> {
+    match params.get("layers") {
+        Some(Value::String(value)) => {
+            let number = value
+                .parse::<u32>()
+                .map_err(|_| invalid("layers", count_message(1, 2)))?;
+            if !(1..=2).contains(&number) {
+                return Err(invalid("layers", count_message(1, 2)));
+            }
+            Ok(number)
+        }
+        _ => count_range(params, "layers", 2, 1, 2),
     }
 }
 
