@@ -1,0 +1,52 @@
+{
+  "entry": "motors",
+  "description": "The 3×5 SG90 inside plate has three bricks across the far side.",
+  "params": {
+    "remember": false,
+    "motor": "sg90",
+    "layout": "3-5-3",
+    "brick_pattern": "front",
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "motor": "sg90",
+        "layout": "3-5-3",
+        "grid": [
+          3,
+          5,
+          1
+        ],
+        "brick_pattern": "front",
+        "bricks": 3,
+        "body": "HackBrick Motors SG90 3-5-3",
+        "component": "HackBrick Motors SG90 3-5-3",
+        "offset": [
+          0,
+          0
+        ]
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "HackBrick Motors SG90 3-5-3",
+          "bbox": {
+            "min": [
+              8,
+              8,
+              0
+            ],
+            "max": [
+              32,
+              32,
+              4
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

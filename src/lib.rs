@@ -502,20 +502,30 @@ fn sg90_brick_positions(
     }
     if pattern == "front" {
         let front_y = support_y + 20.0;
-        positions.extend(
-            [support_start + 4.0, support_start + support_length - 4.0].map(|x| [x, front_y]),
-        );
+        if support_length == 24.0 {
+            positions.extend(
+                [
+                    support_start + 4.0,
+                    support_start + 12.0,
+                    support_start + 20.0,
+                ]
+                .map(|x| [x, front_y]),
+            );
+        } else {
+            positions.extend(
+                [support_start + 4.0, support_start + support_length - 4.0].map(|x| [x, front_y]),
+            );
+        }
     }
     if pattern == "around" {
-        // Four bricks form one row opposite the open side; the remaining four continue along both sides.
-        // On the 3×5 layout, skip the middle front column to keep the row symmetric.
+        // The opposite row has four bricks on 3×4 and five on 3×5; four side bricks complete it.
         let front_x = if grid_x == 32.0 {
-            [4.0, 12.0, 20.0, 28.0]
+            vec![4.0, 12.0, 20.0, 28.0]
         } else {
-            [4.0, 12.0, grid_x - 12.0, grid_x - 4.0]
+            vec![4.0, 12.0, 20.0, grid_x - 12.0, grid_x - 4.0]
         };
         let front_y = support_y + 20.0;
-        positions.extend(front_x.map(|x| [x, front_y]));
+        positions.extend(front_x.into_iter().map(|x| [x, front_y]));
         for x in side_x {
             positions.extend([support_y + 4.0, support_y + 12.0].map(|y| [x, y]));
         }

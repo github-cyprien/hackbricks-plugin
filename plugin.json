@@ -1147,11 +1147,11 @@
                 },
                 {
                   "const": "front",
-                  "title": "Front only — two bricks"
+                  "title": "Front only — two or three bricks"
                 },
                 {
                   "const": "around",
-                  "title": "All around — four in front, two on each side"
+                  "title": "All around — four or five in front, two on each side"
                 }
               ]
             },
