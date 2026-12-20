@@ -384,7 +384,7 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     .to_string())
 }
 
-/// Builds the three-hole SG90 shaft brick: two standard brick cells flank the centre adapter.
+/// Builds three brick cells with the current sg90_center cube as the middle cell.
 fn make_sg90_shaft(params: &Value) -> Result<String, PluginError> {
     let place = flag(params, "place_beside", true)?;
     let preview = is_preview()?;
@@ -392,7 +392,7 @@ fn make_sg90_shaft(params: &Value) -> Result<String, PluginError> {
     let left = format!("{root} left brick");
     let right = format!("{root} right brick");
 
-    build_sg90_shaft_centre(&root, preview)?;
+    build_sg90_center_body(&root, [12.0, 4.0])?;
     brick_up(&left, [4.01, 4.0, BRICK_HEIGHT / 2.0], preview)?;
     brick_up(&right, [19.99, 4.0, BRICK_HEIGHT / 2.0], preview)?;
     join(&root, &[left.as_str(), right.as_str()])?;
@@ -417,63 +417,203 @@ fn make_sg90_shaft(params: &Value) -> Result<String, PluginError> {
     .to_string())
 }
 
-/// Recreates the supplied 8 mm diameter SG90 centre as a round shaft hub with a splined socket.
-fn build_sg90_shaft_centre(body: &str, _preview: bool) -> Result<(), PluginError> {
-    const HUB_RADIUS: f64 = 4.0;
-    const HUB_HEIGHT: f64 = 4.4;
-    const SOCKET_RADIUS: f64 = 2.2;
-    const SPLINE_ROOT_RADIUS: f64 = 2.2;
-    const SPLINE_SLOT_WIDTH: f64 = 0.7;
-    const SPLINE_SLOT_LENGTH: f64 = 0.8;
-    let centre = [12.0, 4.0];
+/// Recreates the source sketch, its two extrusions and the 0.2 mm cube-edge chamfer.
+fn build_sg90_center_body(body: &str, origin: [f64; 2]) -> Result<(), PluginError> {
+    let document: Value = serde_json::from_str(include_str!("../assets/motors/sg90_center.json"))
+        .map_err(|error| invalid("sg90_center", error))?;
+    let features = document
+        .get("features")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("sg90_center", "missing feature list"))?;
+    let sketch_data = features
+        .iter()
+        .find(|feature| feature.get("type").and_then(Value::as_str) == Some("sketch"))
+        .and_then(|feature| feature.get("sketch"))
+        .ok_or_else(|| invalid("sg90_center", "missing source sketch"))?;
+    let curves = sketch_data
+        .get("curves")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("sg90_center", "missing source sketch curves"))?;
+    let points = sketch_data
+        .get("points")
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("sg90_center", "missing source sketch points"))?;
+    let sketch = unique_feature_name(&format!("{body} centre profile"))?;
     run(
-        "solid.cylinder",
+        "sketch.create",
         json!({
-            "radius": HUB_RADIUS,
-            "height": HUB_HEIGHT,
-            "base": [centre[0], centre[1], 0.0],
-            "axis": "Z",
-            "body_name": body,
+            "name": sketch,
+            "plane": {
+                "origin": [origin[0], origin[1], 0.0],
+                "x_dir": [1.0, 0.0, 0.0],
+                "y_dir": [0.0, 1.0, 0.0],
+            },
         }),
     )?;
-    run(
-        "solid.cylinder",
-        json!({
-            "radius": SOCKET_RADIUS,
-            "height": HUB_HEIGHT + 2.0,
-            "base": [centre[0], centre[1], -1.0],
-            "axis": "Z",
-            "operation": "cut",
-            "targets": [body],
-        }),
-    )?;
-    let mut slots = Vec::with_capacity(8);
-    for index in 0..8 {
-        let angle = index as f64 * 45.0;
-        let slot = format!("{body} spline slot {}", index + 1);
-        run(
-            "solid.box",
-            json!({
-                "length": SPLINE_SLOT_LENGTH,
-                "width": SPLINE_SLOT_WIDTH,
-                "height": HUB_HEIGHT + 2.0,
-                "center": [centre[0] + SPLINE_ROOT_RADIUS, centre[1], HUB_HEIGHT / 2.0],
-                "body_name": slot,
-            }),
+
+    let mut spline_circle = None;
+    for curve in curves {
+        if curve.get("type").and_then(Value::as_str) != Some("circle") {
+            continue;
+        }
+        let radius = curve
+            .get("r")
+            .and_then(Value::as_f64)
+            .ok_or_else(|| invalid("sg90_center", "a source circle has no radius"))?;
+        let made = reply(
+            "sketch.circle.center",
+            json!({"sketch": sketch, "center": [0.0, 0.0], "radius": radius}),
         )?;
-        run(
-            "solid.move",
-            json!({
-                "bodies": [slot],
-                "axis": Z,
-                "angle": format!("{angle} deg"),
-                "origin": [centre[0], centre[1], 0.0],
-            }),
-        )?;
-        slots.push(slot);
+        if (radius - 2.6).abs() < 1e-9 {
+            spline_circle = made
+                .get("curves")
+                .and_then(Value::as_array)
+                .and_then(|items| items.first())
+                .and_then(Value::as_str)
+                .map(str::to_string);
+        }
     }
-    cut(body, &slots)?;
+    let spline_circle =
+        spline_circle.ok_or_else(|| invalid("sg90_center", "missing 5.2 mm spline circle"))?;
+
+    let mut spoke_groups: Vec<(usize, Vec<[f64; 2]>)> = Vec::new();
+    for curve in curves {
+        if curve.get("type").and_then(Value::as_str) != Some("line")
+            || curve
+                .get("construction")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+        {
+            continue;
+        }
+        let a_index = curve
+            .get("a")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| invalid("sg90_center", "a source line has no start point"))?
+            as usize;
+        let b_index = curve
+            .get("b")
+            .and_then(Value::as_u64)
+            .ok_or_else(|| invalid("sg90_center", "a source line has no end point"))?
+            as usize;
+        let a = source_sketch_point(points, a_index)?;
+        let b = source_sketch_point(points, b_index)?;
+        let line_point = |point: [f64; 2]| {
+            let radius = (point[0] * point[0] + point[1] * point[1]).sqrt();
+            if (radius - 2.6).abs() < 1e-5 {
+                Value::String(format!("on:{spline_circle}:{},{}", point[0], point[1]))
+            } else {
+                json!(point)
+            }
+        };
+        run(
+            "sketch.line",
+            json!({"sketch": sketch, "points": [line_point(a), line_point(b)]}),
+        )?;
+
+        let a_radius = (a[0] * a[0] + a[1] * a[1]).sqrt();
+        let b_radius = (b[0] * b[0] + b[1] * b[1]).sqrt();
+        let (inner_index, outer) = if (a_radius - 2.2).abs() < 1e-5 && (b_radius - 2.6).abs() < 1e-5
+        {
+            (Some(a_index), Some(b))
+        } else if (b_radius - 2.2).abs() < 1e-5 && (a_radius - 2.6).abs() < 1e-5 {
+            (Some(b_index), Some(a))
+        } else {
+            (None, None)
+        };
+        if let (Some(inner_index), Some(outer)) = (inner_index, outer) {
+            let group = spoke_groups
+                .iter_mut()
+                .find(|(index, _)| *index == inner_index);
+            if let Some((_, outer_points)) = group {
+                outer_points.push(outer);
+            } else {
+                spoke_groups.push((inner_index, vec![outer]));
+            }
+        }
+    }
+    run("sketch.finish", json!({}))?;
+
+    let extrusion_features: Vec<&Value> = features
+        .iter()
+        .filter(|feature| feature.get("type").and_then(Value::as_str) == Some("extrude"))
+        .collect();
+    if extrusion_features.len() != 2 || spoke_groups.len() != 8 {
+        return Err(invalid(
+            "sg90_center",
+            "expected two extrusions and eight centre spokes in the source design",
+        ));
+    }
+    let first_distance = source_extrusion_distance(extrusion_features[0])?;
+    run(
+        "solid.extrude",
+        json!({
+            "sketch": sketch,
+            "profiles": [{"point": [0.0, 1.8]}],
+            "distance": first_distance,
+            "direction": "positive",
+            "operation": "new_body",
+            "body_name": body,
+            "name": format!("{body} centre base"),
+        }),
+    )?;
+
+    let mut profiles = vec![json!({"point": [0.0, -3.0]})];
+    for (inner_index, outer_points) in &spoke_groups {
+        if outer_points.len() != 2 {
+            return Err(invalid(
+                "sg90_center",
+                "a centre spoke must have two outer points",
+            ));
+        }
+        let inner = source_sketch_point(points, *inner_index)?;
+        let centroid = [
+            (inner[0] + outer_points[0][0] + outer_points[1][0]) / 3.0,
+            (inner[1] + outer_points[0][1] + outer_points[1][1]) / 3.0,
+        ];
+        profiles.push(json!({"point": centroid}));
+    }
+    let second_distance = source_extrusion_distance(extrusion_features[1])?;
+    run(
+        "solid.extrude",
+        json!({
+            "sketch": sketch,
+            "profiles": profiles,
+            "distance": second_distance,
+            "direction": "positive",
+            "operation": "join",
+            "targets": [body],
+            "name": format!("{body} cube and centre"),
+        }),
+    )?;
+    chamfer(body, [origin[0], origin[1], BRICK_HEIGHT / 2.0])?;
     Ok(())
+}
+
+fn source_sketch_point(points: &[Value], index: usize) -> Result<[f64; 2], PluginError> {
+    let position = points
+        .get(index)
+        .and_then(|point| point.get("pos"))
+        .and_then(Value::as_array)
+        .ok_or_else(|| invalid("sg90_center", "a source sketch point has no position"))?;
+    let x = position
+        .first()
+        .and_then(Value::as_f64)
+        .ok_or_else(|| invalid("sg90_center", "a source sketch point has no X coordinate"))?;
+    let y = position
+        .get(1)
+        .and_then(Value::as_f64)
+        .ok_or_else(|| invalid("sg90_center", "a source sketch point has no Y coordinate"))?;
+    Ok([x, y])
+}
+
+fn source_extrusion_distance(feature: &Value) -> Result<f64, PluginError> {
+    feature
+        .get("extent")
+        .and_then(|extent| extent.get("distance"))
+        .and_then(Value::as_str)
+        .and_then(|distance| distance.parse().ok())
+        .ok_or_else(|| invalid("sg90_center", "an extrusion has no numeric distance"))
 }
 
 /// Recreates the inside plate from the supplied SolidCraft references, rotated to put its long

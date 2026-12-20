@@ -22,8 +22,8 @@ hardware directly in your SolidCraft document.
 - **Motor parts:** Create an SG90 inside plate in a 3×4 or 3×5 grid, with one layer of bricks.
   Place bricks on the sides, at the front, or all around the support with four front bricks on the
   3×4 layout and five on the 3×5 layout, plus two on each side. The inside plate is 16 mm wide and
-  starts at X=8 mm, Y=8 mm. The SG90 servo shaft option creates a three-hole brick with the shaft
-  hub at its centre.
+  starts at X=8 mm, Y=8 mm. The SG90 servo shaft option creates a three-hole brick with a square
+  middle cell containing the exact `sg90_center` geometry.
 - **Spring:** Create a flexible sinusoidal section between two rows of standard HackBricks. Set the
   number of end cubes and the spring length in 8 mm modules. The spring follows a 7.2 mm wave and
   is 4 mm thick.

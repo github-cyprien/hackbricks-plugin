@@ -32,6 +32,7 @@
       "appearance.assign",
       "sketch.create",
       "sketch.line",
+      "sketch.circle.center",
       "sketch.text",
       "sketch.finish",
       "solid.extrude"

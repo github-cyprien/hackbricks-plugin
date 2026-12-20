@@ -1,6 +1,6 @@
 {
   "entry": "motors",
-  "description": "The SG90 servo shaft option creates a three-hole brick with the shaft hub in the centre.",
+  "description": "The SG90 servo shaft option creates a three-hole brick with the exact sg90_center geometry in the square middle cell.",
   "params": {
     "remember": false,
     "motor": "sg90-shaft",
@@ -27,23 +27,9 @@
     },
     "model": {
       "body_count": 1,
-      "bodies": [
-        {
-          "name": "HackBrick Motors SG90 shaft 3-hole",
-          "bbox": {
-            "min": [
-              0.01,
-              0,
-              0
-            ],
-            "max": [
-              23.99,
-              8,
-              4.4
-            ]
-          }
-        }
-      ]
+      "total": {
+        "volume_mm3": 460.79488632007826
+      }
     }
   }
 }
