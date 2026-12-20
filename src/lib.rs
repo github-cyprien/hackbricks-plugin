@@ -484,7 +484,7 @@ fn build_sg90_motor_body(
     Ok(())
 }
 
-/// Bricks stay outside the U-shaped cradle; the mouth at +Y is kept clear for every pattern.
+/// Bricks stay outside the inside plate; the front row sits on the far side of the cradle.
 fn sg90_brick_positions(
     pattern: &str,
     grid_x: f64,
@@ -501,18 +501,21 @@ fn sg90_brick_positions(
         }
     }
     if pattern == "front" {
-        positions
-            .extend([support_start + 4.0, support_start + support_length - 4.0].map(|x| [x, 4.0]));
+        let front_y = support_y + 20.0;
+        positions.extend(
+            [support_start + 4.0, support_start + support_length - 4.0].map(|x| [x, front_y]),
+        );
     }
     if pattern == "around" {
-        // Four bricks form one row in front; the remaining four continue along both sides.
+        // Four bricks form one row opposite the open side; the remaining four continue along both sides.
         // On the 3×5 layout, skip the middle front column to keep the row symmetric.
         let front_x = if grid_x == 32.0 {
             [4.0, 12.0, 20.0, 28.0]
         } else {
             [4.0, 12.0, grid_x - 12.0, grid_x - 4.0]
         };
-        positions.extend(front_x.map(|x| [x, 4.0]));
+        let front_y = support_y + 20.0;
+        positions.extend(front_x.map(|x| [x, front_y]));
         for x in side_x {
             positions.extend([support_y + 4.0, support_y + 12.0].map(|y| [x, y]));
         }

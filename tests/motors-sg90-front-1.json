@@ -1,6 +1,6 @@
 {
   "entry": "motors",
-  "description": "The SG90 inside plate leaves two bricks at the open front.",
+  "description": "The SG90 inside plate places two bricks on the far side.",
   "params": {
     "remember": false,
     "motor": "sg90",
@@ -36,12 +36,12 @@
           "bbox": {
             "min": [
               8,
-              0,
+              8,
               0
             ],
             "max": [
               24,
-              24,
+              32,
               4
             ]
           }
