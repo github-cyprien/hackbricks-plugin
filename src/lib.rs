@@ -316,8 +316,11 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         .and_then(Value::as_str)
         .unwrap_or("sg90")
         .to_ascii_lowercase();
+    if motor == "sg90-shaft" {
+        return make_sg90_shaft(params);
+    }
     if motor != "sg90" {
-        return Err(invalid("motor", "must be SG90"));
+        return Err(invalid("motor", "must be SG90 or SG90 servo shaft"));
     }
     let layout = params
         .get("layout")
@@ -379,6 +382,98 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         "preview": preview,
     })
     .to_string())
+}
+
+/// Builds the three-hole SG90 shaft brick: two standard brick cells flank the centre adapter.
+fn make_sg90_shaft(params: &Value) -> Result<String, PluginError> {
+    let place = flag(params, "place_beside", true)?;
+    let preview = is_preview()?;
+    let root = unique_body_name("Motors SG90 shaft", "3-hole")?;
+    let left = format!("{root} left brick");
+    let right = format!("{root} right brick");
+
+    build_sg90_shaft_centre(&root, preview)?;
+    brick_up(&left, [4.01, 4.0, BRICK_HEIGHT / 2.0], preview)?;
+    brick_up(&right, [19.99, 4.0, BRICK_HEIGHT / 2.0], preview)?;
+    join(&root, &[left.as_str(), right.as_str()])?;
+    let offset = into_component(
+        &root,
+        Settle {
+            place,
+            align_y: false,
+            ground_z: true,
+        },
+    )?;
+    Ok(json!({
+        "motor": "sg90-shaft",
+        "grid": [3, 1, 1],
+        "bricks": 2,
+        "center": "sg90_center",
+        "body": root,
+        "component": root,
+        "offset": offset,
+        "preview": preview,
+    })
+    .to_string())
+}
+
+/// Recreates the supplied 8 mm diameter SG90 centre as a round shaft hub with a splined socket.
+fn build_sg90_shaft_centre(body: &str, _preview: bool) -> Result<(), PluginError> {
+    const HUB_RADIUS: f64 = 4.0;
+    const HUB_HEIGHT: f64 = 4.4;
+    const SOCKET_RADIUS: f64 = 2.2;
+    const SPLINE_ROOT_RADIUS: f64 = 2.2;
+    const SPLINE_SLOT_WIDTH: f64 = 0.7;
+    const SPLINE_SLOT_LENGTH: f64 = 0.8;
+    let centre = [12.0, 4.0];
+    run(
+        "solid.cylinder",
+        json!({
+            "radius": HUB_RADIUS,
+            "height": HUB_HEIGHT,
+            "base": [centre[0], centre[1], 0.0],
+            "axis": "Z",
+            "body_name": body,
+        }),
+    )?;
+    run(
+        "solid.cylinder",
+        json!({
+            "radius": SOCKET_RADIUS,
+            "height": HUB_HEIGHT + 2.0,
+            "base": [centre[0], centre[1], -1.0],
+            "axis": "Z",
+            "operation": "cut",
+            "targets": [body],
+        }),
+    )?;
+    let mut slots = Vec::with_capacity(8);
+    for index in 0..8 {
+        let angle = index as f64 * 45.0;
+        let slot = format!("{body} spline slot {}", index + 1);
+        run(
+            "solid.box",
+            json!({
+                "length": SPLINE_SLOT_LENGTH,
+                "width": SPLINE_SLOT_WIDTH,
+                "height": HUB_HEIGHT + 2.0,
+                "center": [centre[0] + SPLINE_ROOT_RADIUS, centre[1], HUB_HEIGHT / 2.0],
+                "body_name": slot,
+            }),
+        )?;
+        run(
+            "solid.move",
+            json!({
+                "bodies": [slot],
+                "axis": Z,
+                "angle": format!("{angle} deg"),
+                "origin": [centre[0], centre[1], 0.0],
+            }),
+        )?;
+        slots.push(slot);
+    }
+    cut(body, &slots)?;
+    Ok(())
 }
 
 /// Recreates the inside plate from the supplied SolidCraft references, rotated to put its long
@@ -1383,7 +1478,14 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
         },
         "gears" => &["teeth_a", "paired", "teeth_b", "place_beside"],
         "spring" => &["before", "spring_length", "after", "place_beside"],
-        "motors" => &["layout", "brick_pattern", "place_beside"],
+        "motors" => match params
+            .get("motor")
+            .and_then(Value::as_str)
+            .unwrap_or("sg90")
+        {
+            "sg90-shaft" => &["place_beside"],
+            _ => &["layout", "brick_pattern", "place_beside"],
+        },
         "cover" => &[
             "length",
             "width",

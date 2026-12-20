@@ -2,7 +2,7 @@
   "id": "hackbricks",
   "name": "HackBricks",
   "version": "0.9.0",
-  "description": "Adds HackBricks parts, hardware, SG90 motor support, gears, springs and covers. Needs SolidCraft 0.60.",
+  "description": "Adds HackBricks parts, hardware, SG90 motor support including a shaft brick, gears, springs and covers. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
     "github": "github-cyprien/hackbricks-plugin"
@@ -1122,6 +1122,10 @@
                 {
                   "const": "sg90",
                   "title": "SG90 servo"
+                },
+                {
+                  "const": "sg90-shaft",
+                  "title": "SG90 servo shaft"
                 }
               ]
             },
@@ -1133,12 +1137,16 @@
               "enum": [
                 "3-4-3",
                 "3-5-3"
-              ]
+              ],
+              "x-solidcraft-visible-when": {
+                "eq": "sg90",
+                "field": "motor"
+              }
             },
             "brick_pattern": {
               "type": "string",
               "title": "Brick placement",
-              "description": "Choose bricks on the sides, at the front, or all around the support.",
+              "description": "Choose bricks on the sides, at the front, or all around the SG90 support.",
               "default": "around",
               "oneOf": [
                 {
@@ -1153,7 +1161,11 @@
                   "const": "around",
                   "title": "All around — four or five in front, two on each side"
                 }
-              ]
+              ],
+              "x-solidcraft-visible-when": {
+                "eq": "sg90",
+                "field": "motor"
+              }
             },
             "place_beside": {
               "type": "boolean",
