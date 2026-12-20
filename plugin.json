@@ -1128,27 +1128,17 @@
             "layout": {
               "type": "string",
               "title": "Brick layout",
-              "description": "Three bricks across; choose four or five along the SG90 axis. The cradle starts at X=8 mm, Y=8 mm.",
+              "description": "Three bricks across; choose four or five along the SG90 axis. The inside plate is 16 mm wide and starts at X=8 mm, Y=8 mm.",
               "default": "3-4-3",
               "enum": [
                 "3-4-3",
                 "3-5-3"
               ]
             },
-            "layers": {
-              "type": "string",
-              "title": "Brick layers",
-              "description": "One layer makes the central support 4 mm high; two layers make it 8 mm high.",
-              "default": "2",
-              "enum": [
-                "1",
-                "2"
-              ]
-            },
             "brick_pattern": {
               "type": "string",
               "title": "Brick placement",
-              "description": "The selected pattern repeats at each layer.",
+              "description": "Choose bricks on the sides, at the front, or all around the support.",
               "default": "around",
               "oneOf": [
                 {

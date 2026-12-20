@@ -309,7 +309,7 @@ fn make_spring(params: &Value) -> Result<String, PluginError> {
     .to_string())
 }
 
-/// Builds the parametric SG90 cradle and its selectable brick pattern.
+/// Builds the SG90 inside plate and its selectable brick pattern.
 fn make_motors(params: &Value) -> Result<String, PluginError> {
     let motor = params
         .get("motor")
@@ -328,7 +328,6 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         "3-5-3" => (5_u32, 24.0),
         _ => return Err(invalid("layout", "must be 3-4-3 or 3-5-3")),
     };
-    let layers = motor_layer_count(params)?;
     let brick_pattern = params
         .get("brick_pattern")
         .and_then(Value::as_str)
@@ -357,7 +356,6 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         support_start,
         support_length,
         support_y,
-        layers,
         &brick_positions,
         preview,
     )?;
@@ -372,10 +370,9 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     Ok(json!({
         "motor": "sg90",
         "layout": layout,
-        "grid": [3, middle, layers],
-        "layers": layers,
+        "grid": [3, middle, 1],
         "brick_pattern": brick_pattern,
-        "bricks": brick_positions.len() as u32 * layers,
+        "bricks": brick_positions.len() as u32,
         "body": body,
         "component": body,
         "offset": offset,
@@ -384,139 +381,102 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     .to_string())
 }
 
-/// Builds the U-shaped support from editable boxes and cuts, then joins the selected standard bricks.
-/// The dimensions follow the two supplied STL references: 16 or 24 mm long, 16 mm wide,
-/// 4 or 8 mm high, with a 3 mm shaft opening at the layout-dependent X position.
+/// Recreates the inside plate from the supplied SolidCraft references, rotated to put its long
+/// dimension along X. The outer cross rails are 4 mm high; the raised inner plate is 3 mm high.
 fn build_sg90_motor_body(
     body: &str,
     grid_x: f64,
     support_start: f64,
     support_length: f64,
     support_y: f64,
-    layers: u32,
     brick_positions: &[[f64; 2]],
     preview: bool,
 ) -> Result<(), PluginError> {
-    const SUPPORT_Y: f64 = 16.0;
-    const RAIL: f64 = 1.9;
-    const PLATE_Y: f64 = 8.0;
-    const RAIL_TOP_STEP: f64 = 1.1;
-    let support_z = layers as f64 * BRICK_HEIGHT;
-    let plate_z = support_z - RAIL_TOP_STEP;
+    const HALF_WIDTH: f64 = 8.0;
+    const PLATE_LENGTH: f64 = 12.2;
+    const PLATE_WIDTH: f64 = 4.4;
+    let rail_thickness = (support_length - PLATE_LENGTH) / 2.0;
+    let centre_x = support_start + support_length / 2.0;
+    let centre_y = support_y + HALF_WIDTH;
 
-    cover_box(
-        body,
-        support_length - 2.0 * RAIL + 0.02,
-        PLATE_Y,
-        plate_z,
-        [
-            support_start + support_length / 2.0,
-            support_y + PLATE_Y / 2.0,
-            plate_z / 2.0,
-        ],
-    )?;
-
-    let left_rail = format!("{body} support left rail");
+    // The source sketch is 16 mm wide and 16/24 mm long, with its long axis on Y.
+    // Rotating it 90 degrees preserves the existing brick grid and layout coordinates.
+    let left_rail = format!("{body} plate rail left");
     cover_box(
         &left_rail,
-        RAIL,
-        SUPPORT_Y,
-        support_z,
+        rail_thickness,
+        HALF_WIDTH * 2.0,
+        BRICK_HEIGHT,
         [
-            support_start + RAIL / 2.0,
-            support_y + SUPPORT_Y / 2.0,
-            support_z / 2.0,
+            centre_x - support_length / 2.0 + rail_thickness / 2.0,
+            centre_y,
+            BRICK_HEIGHT / 2.0,
         ],
     )?;
-    let right_rail = format!("{body} support right rail");
+    let right_rail = format!("{body} plate rail right");
     cover_box(
         &right_rail,
-        RAIL,
-        SUPPORT_Y,
-        support_z,
+        rail_thickness,
+        HALF_WIDTH * 2.0,
+        BRICK_HEIGHT,
         [
-            support_start + support_length - RAIL / 2.0,
-            support_y + SUPPORT_Y / 2.0,
-            support_z / 2.0,
+            centre_x + support_length / 2.0 - rail_thickness / 2.0,
+            centre_y,
+            BRICK_HEIGHT / 2.0,
         ],
+    )?;
+    cover_box(
+        body,
+        PLATE_LENGTH,
+        PLATE_WIDTH,
+        3.0,
+        [centre_x, centre_y + 5.8, 1.5],
     )?;
 
     let mut tools = vec![left_rail, right_rail];
     for (index, [x, y]) in brick_positions.iter().enumerate() {
-        for layer in 0..layers {
-            let brick = format!("{body} brick {} {}", index + 1, layer + 1);
-            let seam_overlap =
-                if (*x - 4.0).abs() < f64::EPSILON || (*x - (grid_x - 4.0)).abs() < f64::EPSILON {
-                    0.02
-                } else {
-                    0.0
-                };
-            let brick_x = if (*x - 4.0).abs() < f64::EPSILON {
-                *x + seam_overlap / 2.0
-            } else if (*x - (grid_x - 4.0)).abs() < f64::EPSILON {
-                *x - seam_overlap / 2.0
+        let brick = format!("{body} brick {}", index + 1);
+        let seam_overlap =
+            if (*x - 4.0).abs() < f64::EPSILON || (*x - (grid_x - 4.0)).abs() < f64::EPSILON {
+                0.02
             } else {
-                *x
+                0.0
             };
-            brick_up(
-                &brick,
-                [brick_x, *y, (layer as f64 + 0.5) * BRICK_HEIGHT],
-                preview,
-            )?;
-            tools.push(brick);
-        }
+        let brick_x = if (*x - 4.0).abs() < f64::EPSILON {
+            *x + seam_overlap / 2.0
+        } else if (*x - (grid_x - 4.0)).abs() < f64::EPSILON {
+            *x - seam_overlap / 2.0
+        } else {
+            *x
+        };
+        brick_up(&brick, [brick_x, *y, BRICK_HEIGHT / 2.0], preview)?;
+        tools.push(brick);
     }
     let refs: Vec<&str> = tools.iter().map(String::as_str).collect();
     join(body, &refs)?;
 
-    let shaft_x = grid_x / 2.0;
-    let shaft_y = 12.0;
-    if preview {
+    // The 1.3 mm hole from the reference sketch is the servo fixing hole.
+    let hole_x = centre_x;
+    let hole_y = centre_y + 5.5;
+    run(
+        "solid.cylinder",
+        json!({
+            "radius": 0.65,
+            "height": 3.0,
+            "base": [hole_x, hole_y, 0.0],
+            "axis": "Z",
+            "operation": "cut",
+            "targets": [body],
+        }),
+    )?;
+    if !preview {
         run(
-            "solid.cylinder",
+            "solid.chamfer",
             json!({
-                "radius": 2.0,
-                "height": plate_z + 2.0,
-                "base": [shaft_x, shaft_y, -1.0],
-                "axis": "Z",
-                "operation": "cut",
-                "targets": [body],
-            }),
-        )?;
-    } else {
-        run(
-            "solid.cylinder",
-            json!({
-                "radius": 1.5,
-                "height": plate_z,
-                "base": [shaft_x, shaft_y, 0.0],
-                "axis": "Z",
-                "operation": "cut",
-                "targets": [body],
-            }),
-        )?;
-        run(
-            "solid.cone",
-            json!({
-                "radius": 2.0,
-                "top_radius": 1.5,
-                "height": 0.5,
-                "base": [shaft_x, shaft_y, 0.0],
-                "axis": "Z",
-                "operation": "cut",
-                "targets": [body],
-            }),
-        )?;
-        run(
-            "solid.cone",
-            json!({
-                "radius": 1.5,
-                "top_radius": 2.0,
-                "height": 0.5,
-                "base": [shaft_x, shaft_y, plate_z - 0.5],
-                "axis": "Z",
-                "operation": "cut",
-                "targets": [body],
+                "body": body,
+                "distance": 0.4,
+                "tangent_chain": false,
+                "edges": [[hole_x, hole_y, 3.0]],
             }),
         )?;
     }
@@ -1364,8 +1324,6 @@ fn initial_dialog_values(entry: &str, params: &Value) -> bool {
         "motors" => {
             params.get("motor").and_then(Value::as_str) == Some("sg90")
                 && params.get("layout").and_then(Value::as_str) == Some("3-4-3")
-                && (params.get("layers").and_then(Value::as_i64) == Some(2)
-                    || params.get("layers").and_then(Value::as_str) == Some("2"))
                 && params.get("brick_pattern").and_then(Value::as_str) == Some("around")
                 && params.get("place_beside").and_then(Value::as_bool) == Some(true)
         }
@@ -1412,7 +1370,7 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
         },
         "gears" => &["teeth_a", "paired", "teeth_b", "place_beside"],
         "spring" => &["before", "spring_length", "after", "place_beside"],
-        "motors" => &["layout", "layers", "brick_pattern", "place_beside"],
+        "motors" => &["layout", "brick_pattern", "place_beside"],
         "cover" => &[
             "length",
             "width",
@@ -3935,22 +3893,6 @@ fn count_range(
             }
             Ok(number as u32)
         }
-    }
-}
-
-/// Motor layer choices arrive as strings from the dialog, while older callers may send integers.
-fn motor_layer_count(params: &Value) -> Result<u32, PluginError> {
-    match params.get("layers") {
-        Some(Value::String(value)) => {
-            let number = value
-                .parse::<u32>()
-                .map_err(|_| invalid("layers", count_message(1, 2)))?;
-            if !(1..=2).contains(&number) {
-                return Err(invalid("layers", count_message(1, 2)));
-            }
-            Ok(number)
-        }
-        _ => count_range(params, "layers", 2, 1, 2),
     }
 }
 

@@ -1,11 +1,10 @@
 {
   "entry": "motors",
-  "description": "The SG90 support fits a 3×4×2 layout, with four front bricks and two on each side per layer; its shaft axis is between brick holes.",
+  "description": "The SG90 inside plate fits a 3×4 layout, with four front bricks and two on each side; its shaft axis is between brick holes.",
   "params": {
     "remember": false,
     "motor": "sg90",
     "layout": "3-4-3",
-    "layers": "2",
     "brick_pattern": "around",
     "place_beside": false
   },
@@ -17,11 +16,10 @@
         "grid": [
           3,
           4,
-          2
+          1
         ],
-        "layers": 2,
         "brick_pattern": "around",
-        "bricks": 16,
+        "bricks": 8,
         "body": "HackBrick Motors SG90 3-4-3",
         "component": "HackBrick Motors SG90 3-4-3",
         "offset": [
@@ -44,7 +42,7 @@
             "max": [
               31.99,
               24,
-              8
+              4
             ]
           }
         }
