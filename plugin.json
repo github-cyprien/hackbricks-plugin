@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.8.9",
+  "version": "0.9.0",
   "description": "Adds HackBricks parts, hardware, SG90 motor support, gears, springs and covers. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -826,7 +826,7 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "Clip\u2060",
+          "title": "Clip⁠",
           "x-solidcraft-icon": "assets/icons/entries/attach-clip.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -1637,6 +1637,16 @@
                   "locker",
                   "clip_m4"
                 ]
+              }
+            },
+            "easy": {
+              "type": "boolean",
+              "title": "Easy",
+              "description": "Widens the Clip A slot by 0.4 mm overall to make it easier to insert.",
+              "default": true,
+              "x-solidcraft-visible-when": {
+                "field": "type",
+                "eq": "clip_a"
               }
             },
             "length_compensation": {
