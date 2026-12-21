@@ -176,6 +176,7 @@ impl Guest for Plugin {
             "gears" => make_gears(&params),
             "spring" => make_spring(&params),
             "motors" => make_motors(&params),
+            "wheel" => make_wheel(&params),
             "cover" => make_cover(&params),
             _ => unreachable!("route_entry only returns known operations"),
         }?;
@@ -209,10 +210,130 @@ fn route_entry(entry: &str) -> Option<(&'static str, Option<&'static str>)> {
         "gears" => ("gears", None),
         "spring" => ("spring", None),
         "motors" => ("motors", None),
+        "wheel" => ("wheel", None),
         "cover" => ("cover", None),
         _ => return None,
     };
     Some(route)
+}
+
+/// Builds a toothed wheel based on the supplied 32, 48 or 64 mm rim diameter.
+fn make_wheel(params: &Value) -> Result<String, PluginError> {
+    let size = count_range(params, "size", 32, 32, 64)?;
+    if ![32, 48, 64].contains(&size) {
+        return Err(invalid("size", "must be 32, 48 or 64"));
+    }
+    let preview = is_preview()?;
+    let root = unique_body_name("Wheel", &size.to_string())?;
+    let rim_radius = size as f64 / 2.0;
+    let tip_radius = rim_radius + 0.6;
+    let inner_radius = rim_radius - 2.0;
+    let sketch = format!("{root} profile");
+    run("sketch.create", json!({"name": sketch, "plane": "XY"}))?;
+    run(
+        "sketch.line",
+        json!({
+            "sketch": sketch,
+            "points": wheel_outline(rim_radius, tip_radius, preview),
+            "closed": true
+        }),
+    )?;
+    run(
+        "sketch.circle.center",
+        json!({
+            "sketch": sketch, "center": [0.0, 0.0], "radius": inner_radius
+        }),
+    )?;
+    run("sketch.finish", json!({}))?;
+    run(
+        "solid.extrude",
+        json!({
+            "sketch": sketch, "profiles": {"point": [rim_radius - 1.0, 0.0]},
+            "distance": 6.0, "operation": "new_body", "body_name": root,
+            "name": format!("Wheel {size} mm toothed rim")
+        }),
+    )?;
+    run(
+        "solid.extrude",
+        json!({
+            "sketch": sketch, "profiles": {"point": [0.0, 0.0]},
+            "distance": 4.0, "operation": "join", "body_name": root,
+            "name": "Wheel centre disk"
+        }),
+    )?;
+    let pitch = rim_radius / 2.0;
+    for (x, y) in [
+        (0.0, 0.0),
+        (pitch, 0.0),
+        (-pitch, 0.0),
+        (0.0, pitch),
+        (0.0, -pitch),
+    ] {
+        for (z, radius, top_radius) in [(0.0, 3.4, 2.6), (2.0, 2.6, 3.4)] {
+            run(
+                "solid.cone",
+                json!({
+                    "base": [x, y, z], "axis": "Z", "height": 2.0,
+                    "radius": radius, "top_radius": top_radius,
+                    "operation": "cut", "participants": [root]
+                }),
+            )?;
+        }
+    }
+    settle_bodies(
+        &[root.clone()],
+        Settle {
+            place: flag(params, "place_beside", true)?,
+            align_y: false,
+            ground_z: true,
+        },
+    )?;
+    let made = reply("component.from_bodies", json!({"bodies": [root]}))?;
+    if !made
+        .get("components")
+        .and_then(Value::as_array)
+        .is_some_and(|items| !items.is_empty())
+    {
+        return Err(invalid(
+            "component",
+            "the wheel was not made into a component",
+        ));
+    }
+    Ok(json!({"size_mm": size, "teeth": 16, "body": root}).to_string())
+}
+
+fn wheel_outline(rim_radius: f64, tip_radius: f64, preview: bool) -> Vec<[f64; 2]> {
+    const TEETH: usize = 16;
+    let pitch = std::f64::consts::TAU / TEETH as f64;
+    let half_width: f64 = 0.4;
+    let alpha = (half_width / rim_radius).asin();
+    let mut points = Vec::with_capacity(TEETH * 12);
+    for i in 0..TEETH {
+        let theta = i as f64 * pitch;
+        points.push([
+            rim_radius * (theta - alpha).cos(),
+            rim_radius * (theta - alpha).sin(),
+        ]);
+        let (sin_t, cos_t) = theta.sin_cos();
+        let radial = [cos_t, sin_t];
+        let tangent = [-sin_t, cos_t];
+        for offset in [-half_width, half_width] {
+            points.push([
+                tip_radius * radial[0] + offset * tangent[0],
+                tip_radius * radial[1] + offset * tangent[1],
+            ]);
+        }
+        points.push([
+            rim_radius * (theta + alpha).cos(),
+            rim_radius * (theta + alpha).sin(),
+        ]);
+        let segments = if preview { 2 } else { 8 };
+        for step in 1..segments {
+            let a = theta + alpha + (pitch - 2.0 * alpha) * step as f64 / segments as f64;
+            points.push([rim_radius * a.cos(), rim_radius * a.sin()]);
+        }
+    }
+    points
 }
 
 /// Builds an upright HackBricks spring between two rows of standard bricks.

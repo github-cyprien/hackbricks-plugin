@@ -1101,6 +1101,35 @@
         ]
       },
       {
+        "name": "wheel",
+        "effect": "edit",
+        "dialog_hook": true,
+        "input_schema": {
+          "type": "object",
+          "title": "Wheel",
+          "x-solidcraft-field-order": "declared",
+          "properties": {
+            "size": {
+              "type": "integer",
+              "title": "Rim diameter (mm)",
+              "description": "Outside diameter of the circular rim before the tooth tips.",
+              "default": 32,
+              "enum": [32, 48, 64]
+            },
+            "place_beside": {
+              "type": "boolean",
+              "title": "Place beside",
+              "description": "Moves the wheel in 8 mm steps along +X if it overlaps an existing part.",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {"kind": "menu", "name": "Ext", "label": "Wheel"},
+          {"kind": "ribbon", "name": "HackBricks", "label": "Wheel"}
+        ]
+      },
+      {
         "name": "motors",
         "effect": "edit",
         "dialog_hook": true,
@@ -1771,6 +1800,7 @@
           "gears",
           "spring",
           "motors",
+          "wheel",
           "cover"
         ],
         "icon": "assets/icons/puzzle.svg",
