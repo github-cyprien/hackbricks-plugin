@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Adds HackBricks parts, hardware, SG90 motor support including a shaft brick, gears, springs and covers. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
