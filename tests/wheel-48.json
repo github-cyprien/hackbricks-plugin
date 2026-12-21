@@ -1,0 +1,28 @@
+{
+  "entry": "wheel",
+  "description": "A 48 mm toothed wheel is created as one body.",
+  "params": {
+    "size": 48,
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "size_mm": 48,
+        "teeth": 16
+      }
+    },
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "HackBrick Wheel 48",
+          "bbox": {
+            "min": [-24.6, -24.6, 0],
+            "max": [24.6, 24.6, 6]
+          }
+        }
+      ]
+    }
+  }
+}

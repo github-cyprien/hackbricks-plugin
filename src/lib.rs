@@ -248,7 +248,7 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
     run(
         "solid.extrude",
         json!({
-            "sketch": sketch, "profiles": {"point": [rim_radius - 1.0, 0.0]},
+            "sketch": sketch, "profiles": [{"point": [rim_radius - 1.0, 0.0]}],
             "distance": 6.0, "operation": "new_body", "body_name": root,
             "name": format!("Wheel {size} mm toothed rim")
         }),
@@ -256,7 +256,7 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
     run(
         "solid.extrude",
         json!({
-            "sketch": sketch, "profiles": {"point": [0.0, 0.0]},
+            "sketch": sketch, "profiles": [{"point": [0.0, 0.0]}],
             "distance": 4.0, "operation": "join", "body_name": root,
             "name": "Wheel centre disk"
         }),
@@ -275,7 +275,7 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
                 json!({
                     "base": [x, y, z], "axis": "Z", "height": 2.0,
                     "radius": radius, "top_radius": top_radius,
-                    "operation": "cut", "participants": [root]
+                    "operation": "cut", "targets": [root]
                 }),
             )?;
         }
