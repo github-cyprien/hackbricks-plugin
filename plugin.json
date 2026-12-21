@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Adds HackBricks parts, hardware, SG90 motor support including a shaft brick, gears, springs and covers. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -1106,15 +1106,19 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "Wheel",
+          "title": "Brick Wheel",
           "x-solidcraft-field-order": "declared",
           "properties": {
             "size": {
-              "type": "integer",
+              "type": "string",
               "title": "Rim diameter (mm)",
               "description": "Outside diameter of the circular rim before the tooth tips.",
-              "default": 32,
-              "enum": [32, 48, 64]
+              "default": "32",
+              "enum": [
+                "32",
+                "48",
+                "64"
+              ]
             },
             "place_beside": {
               "type": "boolean",
@@ -1125,8 +1129,16 @@
           }
         },
         "slots": [
-          {"kind": "menu", "name": "Ext", "label": "Wheel"},
-          {"kind": "ribbon", "name": "HackBricks", "label": "Wheel"}
+          {
+            "kind": "menu",
+            "name": "Ext",
+            "label": "Brick Wheel"
+          },
+          {
+            "kind": "ribbon",
+            "name": "HackBricks",
+            "label": "Brick Wheel"
+          }
         ]
       },
       {

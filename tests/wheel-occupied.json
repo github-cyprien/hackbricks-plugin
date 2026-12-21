@@ -1,0 +1,21 @@
+{
+  "entry": "wheel",
+  "design": "occupied.json",
+  "description": "A 32 mm toothed wheel can be created when another body already sits at the origin.",
+  "params": {
+    "size": "32",
+    "place_beside": true
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "size_mm": 32,
+        "teeth": 16,
+        "body": "HackBrick Wheel 32"
+      }
+    },
+    "model": {
+      "body_count": 2
+    }
+  }
+}

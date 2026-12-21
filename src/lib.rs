@@ -219,10 +219,7 @@ fn route_entry(entry: &str) -> Option<(&'static str, Option<&'static str>)> {
 
 /// Builds a toothed wheel based on the supplied 32, 48 or 64 mm rim diameter.
 fn make_wheel(params: &Value) -> Result<String, PluginError> {
-    let size = count_range(params, "size", 32, 32, 64)?;
-    if ![32, 48, 64].contains(&size) {
-        return Err(invalid("size", "must be 32, 48 or 64"));
-    }
+    let size = wheel_size(params)?;
     let preview = is_preview()?;
     let root = unique_body_name("Wheel", &size.to_string())?;
     let rim_radius = size as f64 / 2.0;
@@ -257,18 +254,22 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
         "solid.extrude",
         json!({
             "sketch": sketch, "profiles": [{"point": [0.0, 0.0]}],
-            "distance": 4.0, "operation": "join", "body_name": root,
+            "distance": 4.0, "operation": "join", "targets": [root],
             "name": "Wheel centre disk"
         }),
     )?;
-    let pitch = rim_radius / 2.0;
-    for (x, y) in [
-        (0.0, 0.0),
-        (pitch, 0.0),
-        (-pitch, 0.0),
-        (0.0, pitch),
-        (0.0, -pitch),
-    ] {
+    let offsets: &[f64] = match size {
+        32 => &[8.0],
+        48 => &[8.0, 16.0],
+        _ => &[8.0, 16.0, 24.0],
+    };
+    let mut hole_positions = vec![(0.0, 0.0)];
+    hole_positions.extend(
+        offsets
+            .iter()
+            .flat_map(|d| [(*d, 0.0), (-*d, 0.0), (0.0, *d), (0.0, -*d)]),
+    );
+    for (x, y) in hole_positions {
         for (z, radius, top_radius) in [(0.0, 3.4, 2.6), (2.0, 2.6, 3.4)] {
             run(
                 "solid.cone",
@@ -300,6 +301,24 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
         ));
     }
     Ok(json!({"size_mm": size, "teeth": 16, "body": root}).to_string())
+}
+
+fn wheel_size(params: &Value) -> Result<u32, PluginError> {
+    let size = match params.get("size") {
+        None | Some(Value::Null) => 32,
+        Some(Value::String(value)) => value
+            .parse::<u32>()
+            .map_err(|_| invalid("size", "must be 32, 48 or 64"))?,
+        Some(Value::Number(value)) => value
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or_else(|| invalid("size", "must be 32, 48 or 64"))?,
+        Some(_) => return Err(invalid("size", "must be 32, 48 or 64")),
+    };
+    if ![32, 48, 64].contains(&size) {
+        return Err(invalid("size", "must be 32, 48 or 64"));
+    }
+    Ok(size)
 }
 
 fn wheel_outline(rim_radius: f64, tip_radius: f64, preview: bool) -> Vec<[f64; 2]> {

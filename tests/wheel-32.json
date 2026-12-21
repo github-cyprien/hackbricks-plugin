@@ -2,7 +2,7 @@
   "entry": "wheel",
   "description": "A 32 mm toothed wheel is created as one body.",
   "params": {
-    "size": 32,
+    "size": "32",
     "place_beside": false
   },
   "expect": {
