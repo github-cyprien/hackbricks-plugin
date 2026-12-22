@@ -138,6 +138,7 @@ const EASY_HEAD_HEIGHT: f64 = 5.5; // knob 4 + collar 2, overlapping 0.5
 const SCREW_END: f64 = 4.0; // rod = 4 × length + 3
 const SCREW_EXTRA: f64 = 3.0;
 const SCREW_TIP: f64 = 0.5; // plain lead-in at each end of the rod
+const FIRST_SMOOTH_SHANK_LENGTH: f64 = 2.5;
 const SCREW_TIP_RADIUS: f64 = 1.875; // Custom Tr5.3x1.25's minor radius (the thread root)
 const SCREW_THREAD_PITCH: f64 = 1.25;
 const MIN_SCREW_THREAD_LENGTH: f64 = 2.0 * SCREW_THREAD_PITCH;
@@ -3008,7 +3009,7 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
             let easy = kind == "clip_a" && flag(params, "easy", true)?;
             let length_compensation = flag(params, "length_compensation", true)?;
             let compensation = if length_compensation {
-                0.2 * length.saturating_sub(2) as f64
+                0.1 * length.saturating_sub(2) as f64
             } else {
                 0.0
             };
@@ -3285,7 +3286,7 @@ fn make_clip_piece(
     place: bool,
 ) -> Result<String, PluginError> {
     let length_extra = if length_compensation {
-        0.2 * length.saturating_sub(2) as f64
+        0.1 * length.saturating_sub(2) as f64
     } else {
         0.0
     };
@@ -3497,13 +3498,21 @@ fn cone(
 // nut and an easy-head nut. Screws get a modelled trapezoidal thread down the rod; nuts get the
 // same thread inside their hole, so a screw and a nut mate.
 
-/// A screw's smooth shank starts at the head in 4 mm steps and leaves two thread pitches at the tip.
+/// A screw's smooth shank starts at 2.5 mm, then grows by 4 mm per step, leaving two thread pitches at the tip.
 fn smooth_shank_length(params: &Value, length: u32) -> Result<f64, PluginError> {
     let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
     let max_smooth_length = rod_len - 2.0 * SCREW_TIP - MIN_SCREW_THREAD_LENGTH;
-    let max_steps = (max_smooth_length / SCREW_END).floor() as u32;
+    let max_steps = if max_smooth_length < FIRST_SMOOTH_SHANK_LENGTH {
+        0
+    } else {
+        1 + ((max_smooth_length - FIRST_SMOOTH_SHANK_LENGTH) / SCREW_END).floor() as u32
+    };
     let steps = count_range(params, "smooth_length", 0, 0, max_steps)?;
-    Ok(steps as f64 * SCREW_END)
+    Ok(if steps == 0 {
+        0.0
+    } else {
+        FIRST_SMOOTH_SHANK_LENGTH + (steps - 1) as f64 * SCREW_END
+    })
 }
 
 /// Builds a screw: a rod of `4 × length + 3` mm with optional smooth shank at the head and

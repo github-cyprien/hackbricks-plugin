@@ -13,9 +13,9 @@ hardware directly in your SolidCraft document.
   (M), upright S, and upright U.
 - **Electronic board mounts:** Presets for popular boards, including the ESP32 DevKit, RC-522 RFID
   reader, Arduino Nano, Raspberry Pi Pico, LOLIN D1 mini, NodeMCU ESP8266, and a single button.
-- **Hardware:** Create screws with an optional smooth shank in 4 mm steps, nuts, clips, and lockers.
+- **Hardware:** Create screws with an optional smooth shank (2.5 mm first step, then 4 mm steps), nuts, clips, and lockers.
   Clip A, Clip, and M4 clip support length compensation that extends the overall X length by
-  0.2 mm per length step above 2.
+  0.1 mm per length step above 2.
 - **Gears:** Create native module-1 spur gears with 16, 32, 48, or 64 teeth, alone or in a pair.
   Gears are 4 mm thick, with 8 mm-spaced HackBricks mounting holes on single gears. A pair is
   fused into one body. The native tooth profile is a printable trapezoidal approximation.
