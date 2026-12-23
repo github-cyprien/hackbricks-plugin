@@ -11,14 +11,14 @@
   "expect": {
     "reply": {
       "result": {
-        "body": "HackBrick C 1x1x1"
+        "body": "hb-brick-c-1x1x1"
       }
     },
     "model": {
       "body_count": 1,
       "bodies": [
         {
-          "name": "HackBrick C 1x1x1",
+          "name": "hb-brick-c-1x1x1",
           "bbox": {
             "min": [
               -4,

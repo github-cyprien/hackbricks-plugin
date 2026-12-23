@@ -12,8 +12,8 @@
         "type": "nut_hex",
         "height": 2,
         "height_mm": 8,
-        "body": "HackBrick Nut hex h2",
-        "component": "HackBrick Nut hex h2"
+        "body": "hb-nut-hex-h2",
+        "component": "hb-nut-hex-h2"
       }
     },
     "model": {

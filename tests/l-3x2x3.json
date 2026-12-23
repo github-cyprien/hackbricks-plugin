@@ -18,8 +18,8 @@
           3
         ],
         "bricks": 12,
-        "body": "HackBrick L 3x2x3",
-        "component": "HackBrick L 3x2x3"
+        "body": "hb-brick-l-3x2x3",
+        "component": "hb-brick-l-3x2x3"
       }
     },
     "model": {

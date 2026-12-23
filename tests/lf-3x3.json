@@ -17,8 +17,8 @@
           1
         ],
         "bricks": 5,
-        "body": "HackBrick LF 3x3",
-        "component": "HackBrick LF 3x3"
+        "body": "hb-brick-lf-3x3",
+        "component": "hb-brick-lf-3x3"
       }
     }
   }

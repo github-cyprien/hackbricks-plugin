@@ -9,8 +9,8 @@
     "reply": {
       "result": {
         "type": "nut_hex",
-        "body": "HackBrick Nut hex",
-        "component": "HackBrick Nut hex"
+        "body": "hb-nut-hex-h1",
+        "component": "hb-nut-hex-h1"
       }
     },
     "model": {

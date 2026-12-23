@@ -17,8 +17,8 @@
         ],
         "bricks": 2,
         "center": "sg90_center",
-        "body": "HackBrick Motors SG90 shaft 3-hole",
-        "component": "HackBrick Motors SG90 shaft 3-hole",
+        "body": "hb-motor-sg90-shaft-3-hole",
+        "component": "hb-motor-sg90-shaft-3-hole",
         "offset": [
           0,
           0

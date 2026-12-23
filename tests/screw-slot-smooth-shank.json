@@ -13,8 +13,8 @@
       "result": {
         "type": "screw_slot",
         "length": 3,
-        "body": "HackBrick Screw slot 3 s4",
-        "component": "HackBrick Screw slot 3 s4"
+        "body": "hb-screw-slot-l3-s4",
+        "component": "hb-screw-slot-l3-s4"
       }
     },
     "model": {

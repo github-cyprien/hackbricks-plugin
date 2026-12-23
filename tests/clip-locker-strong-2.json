@@ -13,8 +13,8 @@
         "type": "locker",
         "length": 2,
         "strong": true,
-        "body": "HackBrick Locker 2 strong",
-        "component": "HackBrick Locker 2 strong"
+        "body": "hb-locker-l2-strong",
+        "component": "hb-locker-l2-strong"
       }
     },
     "model": {

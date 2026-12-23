@@ -16,7 +16,7 @@
       "body_count": 1,
       "bodies": [
         {
-          "name": "HackBrick Wheel 64",
+          "name": "hb-wheel-d64",
           "bbox": {
             "min": [-32.6, -32.6, 0],
             "max": [32.6, 32.6, 6]

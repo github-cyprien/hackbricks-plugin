@@ -11,8 +11,8 @@
       "result": {
         "type": "screw_slot",
         "length": 2,
-        "body": "HackBrick Screw slot 2",
-        "component": "HackBrick Screw slot 2"
+        "body": "hb-screw-slot-l2",
+        "component": "hb-screw-slot-l2"
       }
     },
     "model": {

@@ -11,8 +11,8 @@
       "result": {
         "type": "screw_easy",
         "length": 2,
-        "body": "HackBrick Screw easy 2",
-        "component": "HackBrick Screw easy 2"
+        "body": "hb-screw-easy-l2",
+        "component": "hb-screw-easy-l2"
       }
     },
     "model": {

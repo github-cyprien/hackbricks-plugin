@@ -13,8 +13,8 @@
         "type": "clip_m4",
         "length": 8,
         "length_compensation": false,
-        "body": "HackBrick Clip M4 8",
-        "component": "HackBrick Clip M4 8"
+        "body": "hb-clip-m4-l8",
+        "component": "hb-clip-m4-l8"
       }
     },
     "model": {

@@ -20,8 +20,8 @@
           2
         ],
         "bricks": 24,
-        "body": "HackBrick U 2x3x4x2",
-        "component": "HackBrick U 2x3x4x2"
+        "body": "hb-brick-u-2x3x4x2",
+        "component": "hb-brick-u-2x3x4x2"
       }
     },
     "model": {

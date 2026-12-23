@@ -12,8 +12,8 @@
         "type": "clip",
         "length": 2,
         "length_compensation": true,
-        "body": "HackBrick Clip 2",
-        "component": "HackBrick Clip 2"
+        "body": "hb-clip-standard-l2",
+        "component": "hb-clip-standard-l2"
       }
     },
     "model": {

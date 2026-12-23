@@ -12,7 +12,7 @@
   "expect": {
     "reply": {
       "result": {
-        "body": "HackBrick Brick mount 27x27.5",
+        "body": "hb-mount-board-27x27.5",
         "offset": [
           16,
           0

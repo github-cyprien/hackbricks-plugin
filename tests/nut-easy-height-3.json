@@ -12,8 +12,8 @@
         "type": "nut_easy",
         "height": 3,
         "height_mm": 12,
-        "body": "HackBrick Nut easy h3",
-        "component": "HackBrick Nut easy h3"
+        "body": "hb-nut-easy-h3",
+        "component": "hb-nut-easy-h3"
       }
     },
     "model": {

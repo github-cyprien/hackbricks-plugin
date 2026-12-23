@@ -18,8 +18,8 @@
           1
         ],
         "bricks": 3,
-        "body": "HackBrick C 3x1x1",
-        "component": "HackBrick C 3x1x1"
+        "body": "hb-brick-c-3x1x1",
+        "component": "hb-brick-c-3x1x1"
       }
     }
   }

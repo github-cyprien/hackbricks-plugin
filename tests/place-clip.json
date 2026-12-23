@@ -12,8 +12,8 @@
       "result": {
         "type": "clip_a",
         "length": 3,
-        "body": "HackBrick Clip A 3",
-        "component": "HackBrick Clip A 3",
+        "body": "hb-clip-a-l3",
+        "component": "hb-clip-a-l3",
         "length_compensation": true,
         "offset": [
           16,

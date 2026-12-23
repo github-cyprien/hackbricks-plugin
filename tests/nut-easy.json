@@ -9,8 +9,8 @@
     "reply": {
       "result": {
         "type": "nut_easy",
-        "body": "HackBrick Nut easy",
-        "component": "HackBrick Nut easy"
+        "body": "hb-nut-easy-h1",
+        "component": "hb-nut-easy-h1"
       }
     },
     "model": {

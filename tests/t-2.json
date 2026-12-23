@@ -14,8 +14,8 @@
           2
         ],
         "bricks": 2,
-        "body": "HackBrick T 2",
-        "component": "HackBrick T 2"
+        "body": "hb-brick-t-2",
+        "component": "hb-brick-t-2"
       }
     },
     "model": {

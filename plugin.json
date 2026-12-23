@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.9.2",
+  "version": "0.9.4",
   "description": "Adds HackBricks parts, hardware, SG90 motor support including a shaft brick, gears, springs and covers. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -580,15 +580,15 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
               "default": 3,
               "minimum": 2,
               "maximum": 8
             },
             "smooth_length": {
               "type": "integer",
-              "title": "Smooth shank (2.5 mm + 4 mm steps)",
-              "description": "The first step adds 2.5 mm of unthreaded shank from the head; each further step adds 4 mm, replacing the same length of thread.",
+              "title": "Smooth shank (2.5 mm first step, then 4 mm)",
+              "description": "The first step includes the 1.5 mm head cone and 2.5 mm of straight shank. Each further step adds 4 mm of straight shank, replacing the same length of thread.",
               "default": 0,
               "minimum": 0,
               "maximum": 7
@@ -682,15 +682,15 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
               "default": 3,
               "minimum": 2,
               "maximum": 8
             },
             "smooth_length": {
               "type": "integer",
-              "title": "Smooth shank (2.5 mm + 4 mm steps)",
-              "description": "The first step adds 2.5 mm of unthreaded shank from the head; each further step adds 4 mm, replacing the same length of thread.",
+              "title": "Smooth shank (2.5 mm first step, then 4 mm)",
+              "description": "The first step includes the 1.5 mm head cone and 2.5 mm of straight shank. Each further step adds 4 mm of straight shank, replacing the same length of thread.",
               "default": 0,
               "minimum": 0,
               "maximum": 7
@@ -784,7 +784,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
               "default": 3,
               "minimum": 2,
               "maximum": 8
@@ -840,7 +840,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
               "default": 3,
               "minimum": 2,
               "maximum": 8
@@ -890,7 +890,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
               "default": 3,
               "minimum": 2,
               "maximum": 8
@@ -940,7 +940,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
               "default": 3,
               "minimum": 2,
               "maximum": 8
@@ -1677,7 +1677,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: rod = 4 × length + 3 mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
               "default": 3,
               "minimum": 2,
               "maximum": 8,
@@ -1719,8 +1719,8 @@
             },
             "smooth_length": {
               "type": "integer",
-              "title": "Smooth shank (2.5 mm + 4 mm steps)",
-              "description": "The first step adds 2.5 mm of unthreaded shank from the head; each further step adds 4 mm, replacing the same length of thread.",
+              "title": "Smooth shank (2.5 mm first step, then 4 mm)",
+              "description": "The first step includes the 1.5 mm head cone and 2.5 mm of straight shank. Each further step adds 4 mm of straight shank, replacing the same length of thread.",
               "default": 0,
               "minimum": 0,
               "maximum": 7,

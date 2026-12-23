@@ -16,8 +16,8 @@
           3
         ],
         "bricks": 7,
-        "body": "HackBrick TC 5x3",
-        "component": "HackBrick TC 5x3"
+        "body": "hb-brick-tc-5x3",
+        "component": "hb-brick-tc-5x3"
       }
     },
     "model": {

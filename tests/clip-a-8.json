@@ -15,8 +15,8 @@
         "length": 8,
         "easy": false,
         "length_compensation": false,
-        "body": "HackBrick Clip A 8",
-        "component": "HackBrick Clip A 8"
+        "body": "hb-clip-a-l8",
+        "component": "hb-clip-a-l8"
       }
     },
     "model": {

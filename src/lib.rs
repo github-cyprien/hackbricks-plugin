@@ -135,10 +135,11 @@ const SLOT_DEPTH: f64 = 1.2;
 const COLLAR_RADIUS: f64 = 3.4; // Ø 6.8 at the knob
 const COLLAR_TOP: f64 = 2.6; // Ø 5.2 at the rod
 const EASY_HEAD_HEIGHT: f64 = 5.5; // knob 4 + collar 2, overlapping 0.5
-const SCREW_END: f64 = 4.0; // rod = 4 × length + 3
-const SCREW_EXTRA: f64 = 3.0;
-const SCREW_TIP: f64 = 0.5; // plain lead-in at each end of the rod
-const FIRST_SMOOTH_SHANK_LENGTH: f64 = 2.5;
+const SCREW_END: f64 = 4.0; // each length step adds 4 mm to the screw, including its head cone
+const SCREW_HEAD_CONE: f64 = 1.5;
+const SCREW_TIP: f64 = 0.5; // plain lead-in at the free end of the rod
+const SCREW_THREAD_START_OVERLAP: f64 = 0.1; // overlap the head or smooth shank to avoid a visible neck
+const FIRST_SMOOTH_SHANK_LENGTH: f64 = 2.5; // first 4 mm step includes the 1.5 mm head cone
 const SCREW_TIP_RADIUS: f64 = 1.875; // Custom Tr5.3x1.25's minor radius (the thread root)
 const SCREW_THREAD_PITCH: f64 = 1.25;
 const MIN_SCREW_THREAD_LENGTH: f64 = 2.0 * SCREW_THREAD_PITCH;
@@ -2891,7 +2892,7 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
         "screw_easy" | "screw_slot" => {
             let length = count_range(params, "length", 3, 2, 8)?;
             let smooth_length = smooth_shank_length(params, length)?;
-            let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
+            let rod_len = SCREW_END * length as f64 - SCREW_HEAD_CONE;
             let head_height = if kind == "screw_slot" {
                 SLOT_HEAD_HEIGHT
             } else {
@@ -3498,9 +3499,9 @@ fn cone(
 // nut and an easy-head nut. Screws get a modelled trapezoidal thread down the rod; nuts get the
 // same thread inside their hole, so a screw and a nut mate.
 
-/// A screw's smooth shank starts at 2.5 mm, then grows by 4 mm per step, leaving two thread pitches at the tip.
+/// A screw's first smooth step has 2.5 mm of straight shank after the 1.5 mm head cone; later steps add 4 mm.
 fn smooth_shank_length(params: &Value, length: u32) -> Result<f64, PluginError> {
-    let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
+    let rod_len = SCREW_END * length as f64 - SCREW_HEAD_CONE;
     let max_smooth_length = rod_len - 2.0 * SCREW_TIP - MIN_SCREW_THREAD_LENGTH;
     let max_steps = if max_smooth_length < FIRST_SMOOTH_SHANK_LENGTH {
         0
@@ -3515,15 +3516,15 @@ fn smooth_shank_length(params: &Value, length: u32) -> Result<f64, PluginError> 
     })
 }
 
-/// Builds a screw: a rod of `4 × length + 3` mm with optional smooth shank at the head and
-/// threads at the tip, centred on the origin in its own component.
+/// Builds a screw spanning `4 × length` mm from the head cone to the tip, with optional smooth shank
+/// at the head and threads at the tip, centred on the origin in its own component.
 fn make_screw_part(
     length: u32,
     smooth_length: f64,
     kind: &str,
     place: bool,
 ) -> Result<String, PluginError> {
-    let rod_len = SCREW_END * length as f64 + SCREW_EXTRA;
+    let rod_len = SCREW_END * length as f64 - SCREW_HEAD_CONE;
     let (family, head_height) = if kind == "screw_slot" {
         ("Screw slot", SLOT_HEAD_HEIGHT)
     } else {
@@ -3536,10 +3537,10 @@ fn make_screw_part(
     };
     let body = unique_body_name(family, &dimensions)?;
 
-    // Keep a thread-root lead-in between the smooth shank and the threaded section, plus the
-    // matching lead-in at the tip. With no smooth shank, the first lead-in stays against the head.
-    let threaded_len = rod_len - smooth_length - 2.0 * SCREW_TIP;
-    let threaded_base = head_height + SCREW_TIP + smooth_length;
+    // Start the thread against the head or smooth shank, with a small overlap so the join has no
+    // visible unthreaded neck. Keep the plain lead-in only at the free end.
+    let threaded_len = rod_len - smooth_length - SCREW_TIP + SCREW_THREAD_START_OVERLAP;
+    let threaded_base = head_height + smooth_length - SCREW_THREAD_START_OVERLAP;
     run(
         "solid.cylinder",
         json!({
@@ -3551,21 +3552,6 @@ fn make_screw_part(
         }),
     )?;
     thread([SCREW_RADIUS, 0.0, threaded_base + threaded_len / 2.0], 0.0)?;
-    let base_core = format!("{body}__base");
-    run(
-        "solid.cylinder",
-        json!({
-            "radius": SCREW_TIP_RADIUS,
-            "height": SCREW_TIP,
-            "base": [
-                0.0,
-                0.0,
-                head_height + if smooth_length > 0.0 { smooth_length } else { 0.0 },
-            ],
-            "axis": "Z",
-            "body_name": base_core,
-        }),
-    )?;
     let tip_core = format!("{body}__tip");
     run(
         "solid.cylinder",
@@ -3577,7 +3563,7 @@ fn make_screw_part(
             "body_name": tip_core,
         }),
     )?;
-    let mut cores = vec![base_core, tip_core];
+    let mut cores = vec![tip_core];
     if smooth_length > 0.0 {
         let smooth_core = format!("{body}__smooth");
         run(
@@ -4195,8 +4181,8 @@ fn chamfer(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
     Ok(())
 }
 
-/// Reads the active design's body names and returns an unused `HackBrick <family> <dims>` name,
-/// then `<name>a`, `<name>b` … when that name is already taken.
+/// Reads the active design's body names and returns an unused canonical `hb-...` name, then
+/// `<name>a`, `<name>b` … when that name is already taken.
 fn unique_body_name(family: &str, dims: &str) -> Result<String, PluginError> {
     let document = reply(
         "document.inspect",
@@ -4213,7 +4199,7 @@ fn unique_body_name(family: &str, dims: &str) -> Result<String, PluginError> {
         .map(|names| names.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default();
 
-    let base = format!("HackBrick {family} {dims}");
+    let base = canonical_body_name(family, dims);
     if !used.contains(&base.as_str()) {
         return Ok(base);
     }
@@ -4224,6 +4210,84 @@ fn unique_body_name(family: &str, dims: &str) -> Result<String, PluginError> {
             return Ok(name);
         }
         index += 1;
+    }
+}
+
+/// Formats every generated body name using the public `hb-...` naming convention.
+fn canonical_body_name(family: &str, dims: &str) -> String {
+    match family {
+        "C" | "LF" | "L" | "T" | "TC" | "S" | "U" => {
+            format!("hb-brick-{}-{dims}", family.to_ascii_lowercase())
+        }
+        "Brick mount" => format!("hb-mount-board-{dims}"),
+        "Brick mount opposite" => format!("hb-mount-board-opposite-{dims}"),
+        "Electronics board" => format!("hb-board-electronics-{dims}"),
+        "Screw easy" | "Screw slot" => {
+            let kind = if family == "Screw easy" {
+                "easy"
+            } else {
+                "slot"
+            };
+            let mut fields = dims.split_whitespace();
+            let length = fields.next().unwrap_or_default();
+            let smooth = fields
+                .next()
+                .map(|value| format!("-s{}", value.trim_start_matches('s')))
+                .unwrap_or_default();
+            format!("hb-screw-{kind}-l{length}{smooth}")
+        }
+        "Nut" => {
+            let mut fields = dims.split_whitespace();
+            let kind = fields.next().unwrap_or_default();
+            let mut height = "1";
+            let mut strong = false;
+            for field in fields {
+                if field == "strong" {
+                    strong = true;
+                } else if let Some(value) = field.strip_prefix('h') {
+                    height = value;
+                }
+            }
+            format!(
+                "hb-nut-{kind}-h{height}{}",
+                if strong { "-strong" } else { "" }
+            )
+        }
+        "Clip A" => format!("hb-clip-a-l{dims}"),
+        "Clip" => format!("hb-clip-standard-l{dims}"),
+        "Clip M4" => format!("hb-clip-m4-l{dims}"),
+        "Locker" => {
+            let mut fields = dims.split_whitespace();
+            let length = fields.next().unwrap_or_default();
+            let strong = fields.any(|field| field == "strong");
+            format!("hb-locker-l{length}{}", if strong { "-strong" } else { "" })
+        }
+        "Gear" => {
+            if let Some((first, second)) = dims.split_once('-') {
+                format!("hb-gear-pair-{first}t-{second}t")
+            } else {
+                format!("hb-gear-{dims}t")
+            }
+        }
+        "Spring" => format!("hb-spring-{}", dims.replace('-', "x")),
+        "Wheel" => format!("hb-wheel-d{dims}"),
+        "Motors SG90" => format!("hb-motor-sg90-{dims}"),
+        "Motors SG90 shaft" => format!("hb-motor-sg90-shaft-{}", dims.replace(' ', "-")),
+        "Cover" => {
+            let (kind, remainder) = dims.split_once('-').unwrap_or((dims, ""));
+            let (dimensions, thickness) = remainder.rsplit_once('-').unwrap_or((remainder, ""));
+            format!(
+                "hb-cover-{}-{}-t{}",
+                kind.to_ascii_lowercase(),
+                dimensions,
+                thickness
+            )
+        }
+        _ => format!(
+            "hb-{}-{}",
+            family.to_ascii_lowercase().replace(' ', "-"),
+            dims.to_ascii_lowercase().replace(' ', "-")
+        ),
     }
 }
 
@@ -4346,6 +4410,57 @@ fn millimetres(value: f64) -> String {
         format!("{}", rounded as i64)
     } else {
         format!("{rounded}")
+    }
+}
+
+#[cfg(test)]
+mod naming_tests {
+    use super::canonical_body_name;
+
+    #[test]
+    fn generated_names_use_the_hb_hyphenated_convention() {
+        let cases = [
+            ("C", "2x2x1", "hb-brick-c-2x2x1"),
+            ("LF", "4x2", "hb-brick-lf-4x2"),
+            ("L", "2x2x1", "hb-brick-l-2x2x1"),
+            ("T", "5", "hb-brick-t-5"),
+            ("TC", "5x3", "hb-brick-tc-5x3"),
+            ("S", "2x2x2x1", "hb-brick-s-2x2x2x1"),
+            ("U", "2x3x4x2", "hb-brick-u-2x3x4x2"),
+            ("Brick mount", "30x27.5", "hb-mount-board-30x27.5"),
+            (
+                "Brick mount opposite",
+                "30x27.5",
+                "hb-mount-board-opposite-30x27.5",
+            ),
+            (
+                "Electronics board",
+                "30x27.5",
+                "hb-board-electronics-30x27.5",
+            ),
+            ("Screw easy", "3 s8", "hb-screw-easy-l3-s8"),
+            ("Screw slot", "3", "hb-screw-slot-l3"),
+            ("Nut", "easy", "hb-nut-easy-h1"),
+            ("Nut", "hex strong h3", "hb-nut-hex-h3-strong"),
+            ("Clip A", "3", "hb-clip-a-l3"),
+            ("Clip", "3", "hb-clip-standard-l3"),
+            ("Clip M4", "3", "hb-clip-m4-l3"),
+            ("Locker", "3 strong", "hb-locker-l3-strong"),
+            ("Gear", "16", "hb-gear-16t"),
+            ("Gear", "16-32", "hb-gear-pair-16t-32t"),
+            ("Spring", "2-3-2", "hb-spring-2x3x2"),
+            ("Wheel", "32", "hb-wheel-d32"),
+            ("Motors SG90", "3-4-3", "hb-motor-sg90-3-4-3"),
+            ("Motors SG90 shaft", "3-hole", "hb-motor-sg90-shaft-3-hole"),
+            ("Cover", "CPC-5x4x3-1", "hb-cover-cpc-5x4x3-t1"),
+            ("Cover", "CP-5x4-1", "hb-cover-cp-5x4-t1"),
+            ("Cover", "CPV-5x4-1", "hb-cover-cpv-5x4-t1"),
+            ("Cover", "CPW-5x4-1", "hb-cover-cpw-5x4-t1"),
+        ];
+
+        for (family, dims, expected) in cases {
+            assert_eq!(canonical_body_name(family, dims), expected);
+        }
     }
 }
 

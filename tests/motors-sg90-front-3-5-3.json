@@ -20,8 +20,8 @@
         ],
         "brick_pattern": "front",
         "bricks": 3,
-        "body": "HackBrick Motors SG90 3-5-3",
-        "component": "HackBrick Motors SG90 3-5-3",
+        "body": "hb-motor-sg90-3-5-3",
+        "component": "hb-motor-sg90-3-5-3",
         "offset": [
           0,
           0
@@ -32,7 +32,7 @@
       "body_count": 1,
       "bodies": [
         {
-          "name": "HackBrick Motors SG90 3-5-3",
+          "name": "hb-motor-sg90-3-5-3",
           "bbox": {
             "min": [
               8,
