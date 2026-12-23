@@ -1,6 +1,6 @@
 {
   "entry": "attach",
-  "description": "Screw slot 8: the longest slotted screw, rod 4x8+3 = 35 mm.",
+  "description": "Screw slot 8: the longest slotted screw, shaft 32 mm from head cone to tip.",
   "params": {
     "remember": false,
     "type": "screw_slot",
@@ -18,7 +18,7 @@
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 631.6783579829
+        "volume_mm3": 558.9625438599762
       }
     }
   }

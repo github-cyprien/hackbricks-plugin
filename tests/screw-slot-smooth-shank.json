@@ -1,6 +1,6 @@
 {
   "entry": "attach",
-  "description": "Slotted countersunk screw with one 4 mm smooth-shank step and unchanged 15 mm rod.",
+  "description": "Slotted countersunk screw with one smooth step: a 1.5 mm cone and 2.5 mm straight shank.",
   "params": {
     "remember": false,
     "type": "screw_slot",
@@ -13,14 +13,14 @@
       "result": {
         "type": "screw_slot",
         "length": 3,
-        "body": "hb-screw-slot-l3-s4",
-        "component": "hb-screw-slot-l3-s4"
+        "body": "hb-screw-slot-l3-s2.5",
+        "component": "hb-screw-slot-l3-s2.5"
       }
     },
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 306.94610495828573
+        "volume_mm3": 230.06039618630453
       }
     }
   }

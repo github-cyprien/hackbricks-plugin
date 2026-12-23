@@ -1,6 +1,6 @@
 {
   "entry": "attach",
-  "description": "Screw easy 2: a threaded rod 11 mm with an easy-head knob.",
+  "description": "Screw easy 2: an 8 mm shaft from the head cone to the tip with an easy-head knob.",
   "params": {
     "remember": false,
     "type": "screw_easy",
@@ -18,7 +18,7 @@
     "model": {
       "body_count": 1,
       "total": {
-        "volume_mm3": 485.3442172923
+        "volume_mm3": 412.6284042119426
       }
     }
   }
