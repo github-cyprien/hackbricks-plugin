@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "description": "Adds HackBricks parts, hardware, SG90 motor support including a shaft brick, gears, springs and covers. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -1171,20 +1171,6 @@
                 }
               ]
             },
-            "layout": {
-              "type": "string",
-              "title": "Brick layout",
-              "description": "Three bricks across; choose four or five along the SG90 axis. The inside plate is 16 mm wide and starts at X=8 mm, Y=8 mm.",
-              "default": "3-4-3",
-              "enum": [
-                "3-4-3",
-                "3-5-3"
-              ],
-              "x-solidcraft-visible-when": {
-                "eq": "sg90",
-                "field": "motor"
-              }
-            },
             "brick_pattern": {
               "type": "string",
               "title": "Brick placement",
@@ -1193,15 +1179,15 @@
               "oneOf": [
                 {
                   "const": "sides",
-                  "title": "Sides only — two bricks on each side"
+                  "title": "Sides only — three bricks on each side"
                 },
                 {
                   "const": "front",
-                  "title": "Front only — two or three bricks"
+                  "title": "Front only — three bricks"
                 },
                 {
                   "const": "around",
-                  "title": "All around — four or five in front, two on each side"
+                  "title": "All around — five in front, three on each side"
                 }
               ],
               "x-solidcraft-visible-when": {

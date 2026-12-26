@@ -1,10 +1,9 @@
 {
   "entry": "motors",
-  "description": "The 3×5 SG90 inside plate has three bricks across the far side.",
+  "description": "The fixed SG90 3-5-3 support has three bricks at the front.",
   "params": {
     "remember": false,
     "motor": "sg90",
-    "layout": "3-5-3",
     "brick_pattern": "front",
     "place_beside": false
   },
@@ -27,26 +26,6 @@
           0
         ]
       }
-    },
-    "model": {
-      "body_count": 1,
-      "bodies": [
-        {
-          "name": "hb-motor-sg90-3-5-3",
-          "bbox": {
-            "min": [
-              8,
-              8,
-              0
-            ],
-            "max": [
-              32,
-              32,
-              4
-            ]
-          }
-        }
-      ]
     }
   }
 }

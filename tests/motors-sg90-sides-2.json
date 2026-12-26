@@ -1,10 +1,9 @@
 {
   "entry": "motors",
-  "description": "The sides pattern places two bricks on each side of the SG90 inside plate.",
+  "description": "The fixed SG90 3-5-3 support has three bricks on each side.",
   "params": {
     "remember": false,
     "motor": "sg90",
-    "layout": "3-4-3",
     "brick_pattern": "sides",
     "place_beside": false
   },
@@ -12,41 +11,21 @@
     "reply": {
       "result": {
         "motor": "sg90",
-        "layout": "3-4-3",
+        "layout": "3-5-3",
         "grid": [
           3,
-          4,
+          5,
           1
         ],
         "brick_pattern": "sides",
-        "bricks": 4,
-        "body": "hb-motor-sg90-3-4-3",
-        "component": "hb-motor-sg90-3-4-3",
+        "bricks": 6,
+        "body": "hb-motor-sg90-3-5-3",
+        "component": "hb-motor-sg90-3-5-3",
         "offset": [
           0,
           0
         ]
       }
-    },
-    "model": {
-      "body_count": 1,
-      "bodies": [
-        {
-          "name": "hb-motor-sg90-3-4-3",
-          "bbox": {
-            "min": [
-              0.01,
-              8,
-              0
-            ],
-            "max": [
-              31.99,
-              24,
-              4
-            ]
-          }
-        }
-      ]
     }
   }
 }

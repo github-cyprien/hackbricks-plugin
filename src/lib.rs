@@ -451,7 +451,7 @@ fn make_spring(params: &Value) -> Result<String, PluginError> {
     .to_string())
 }
 
-/// Builds the SG90 inside plate and its selectable brick pattern.
+/// Builds the fixed 3-5-3 SG90 inside plate and its selectable brick pattern.
 fn make_motors(params: &Value) -> Result<String, PluginError> {
     let motor = params
         .get("motor")
@@ -464,15 +464,7 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     if motor != "sg90" {
         return Err(invalid("motor", "must be SG90 or SG90 servo shaft"));
     }
-    let layout = params
-        .get("layout")
-        .and_then(Value::as_str)
-        .unwrap_or("3-4-3");
-    let (middle, support_length) = match layout {
-        "3-4-3" => (4_u32, 16.0),
-        "3-5-3" => (5_u32, 24.0),
-        _ => return Err(invalid("layout", "must be 3-4-3 or 3-5-3")),
-    };
+    let (middle, support_length) = (5_u32, 24.0);
     let brick_pattern = params
         .get("brick_pattern")
         .and_then(Value::as_str)
@@ -486,20 +478,18 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     let support_start = grid_x / 2.0 - support_length / 2.0;
     // Start the cradle one brick row behind the front row; its shaft stays on the middle row at Y=12.
     let support_y = BRICK_SIZE;
-    let body = unique_body_name("Motors SG90", layout)?;
+    let body = unique_body_name("Motors SG90", "3-5-3")?;
 
     let brick_positions = sg90_brick_positions(
         brick_pattern,
         grid_x,
         support_start,
-        support_length,
         support_y,
     );
     build_sg90_motor_body(
         &body,
         grid_x,
         support_start,
-        support_length,
         support_y,
         &brick_positions,
         preview,
@@ -514,7 +504,7 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     )?;
     Ok(json!({
         "motor": "sg90",
-        "layout": layout,
+        "layout": "3-5-3",
         "grid": [3, middle, 1],
         "brick_pattern": brick_pattern,
         "bricks": brick_positions.len() as u32,
@@ -758,59 +748,29 @@ fn source_extrusion_distance(feature: &Value) -> Result<f64, PluginError> {
         .ok_or_else(|| invalid("sg90_center", "an extrusion has no numeric distance"))
 }
 
-/// Recreates the inside plate from the supplied SolidCraft references, rotated to put its long
-/// dimension along X. The outer cross rails are 4 mm high; the raised inner plate is 3 mm high.
+/// Builds the SG90 support from the supplied U-profile and pierced rear reinforcement.
 fn build_sg90_motor_body(
     body: &str,
     grid_x: f64,
     support_start: f64,
-    support_length: f64,
     support_y: f64,
     brick_positions: &[[f64; 2]],
     preview: bool,
 ) -> Result<(), PluginError> {
-    const HALF_WIDTH: f64 = 8.0;
-    const PLATE_LENGTH: f64 = 12.2;
-    const PLATE_WIDTH: f64 = 4.4;
-    let rail_thickness = (support_length - PLATE_LENGTH) / 2.0;
-    let centre_x = support_start + support_length / 2.0;
-    let centre_y = support_y + HALF_WIDTH;
+    let centre_x = support_start + 12.0;
+    // Rotate the submitted U by 90° so it opens away from the three-brick front row.
+    let dy = support_y + 4.0;
+    let place_point = |x: f64, y: f64| [centre_x - y, dy + x - 2.125];
+    let outer = [
+        [-9.875, -12.0], [14.125, -12.0], [14.125, 12.0], [-9.875, 12.0],
+        [-9.875, 6.1], [9.875, 6.1], [9.875, -6.1], [-9.875, -6.1],
+    ].map(|[x, y]| place_point(x, y));
+    run("sketch.create", json!({"plane":"XY", "name":format!("{body} U profile")}))?;
+    run("sketch.line", json!({"closed":true,"points":outer}))?;
+    run("sketch.finish", json!({}))?;
+    run("solid.extrude", json!({"distance":4.0,"operation":"new","name":format!("{body} U extrusion"),"body_name":body}))?;
 
-    // The source sketch is 16 mm wide and 16/24 mm long, with its long axis on Y.
-    // Rotating it 90 degrees preserves the existing brick grid and layout coordinates.
-    let left_rail = format!("{body} plate rail left");
-    cover_box(
-        &left_rail,
-        rail_thickness,
-        HALF_WIDTH * 2.0,
-        BRICK_HEIGHT,
-        [
-            centre_x - support_length / 2.0 + rail_thickness / 2.0,
-            centre_y,
-            BRICK_HEIGHT / 2.0,
-        ],
-    )?;
-    let right_rail = format!("{body} plate rail right");
-    cover_box(
-        &right_rail,
-        rail_thickness,
-        HALF_WIDTH * 2.0,
-        BRICK_HEIGHT,
-        [
-            centre_x + support_length / 2.0 - rail_thickness / 2.0,
-            centre_y,
-            BRICK_HEIGHT / 2.0,
-        ],
-    )?;
-    cover_box(
-        body,
-        PLATE_LENGTH,
-        PLATE_WIDTH,
-        3.0,
-        [centre_x, centre_y + 5.8, 1.5],
-    )?;
-
-    let mut tools = vec![left_rail, right_rail];
+    let mut tools = Vec::new();
     for (index, [x, y]) in brick_positions.iter().enumerate() {
         let brick = format!("{body} brick {}", index + 1);
         let seam_overlap =
@@ -832,20 +792,16 @@ fn build_sg90_motor_body(
     let refs: Vec<&str> = tools.iter().map(String::as_str).collect();
     join(body, &refs)?;
 
-    // The 1.3 mm hole from the reference sketch is the servo fixing hole.
-    let hole_x = centre_x;
-    let hole_y = centre_y + 5.5;
-    run(
-        "solid.cylinder",
-        json!({
-            "radius": 0.65,
-            "height": 3.0,
-            "base": [hole_x, hole_y, 0.0],
-            "axis": "Z",
-            "operation": "cut",
-            "targets": [body],
-        }),
-    )?;
+    // Add the exact 4.4 × 12.2 mm rear pad and Ø1.3 mm fixing hole from the supplied model.
+    let [hole_x, hole_y] = place_point(7.375, 0.0);
+    let pad = [
+        [5.475, -6.1], [9.875, -6.1], [9.875, 6.1], [5.475, 6.1],
+    ].map(|[x, y]| place_point(x, y));
+    run("sketch.create", json!({"plane":"XY","name":format!("{body} rear reinforcement")}))?;
+    run("sketch.line", json!({"closed":true,"points":pad}))?;
+    run("sketch.circle.center", json!({"center":[hole_x,hole_y],"radius":0.65}))?;
+    run("sketch.finish", json!({}))?;
+    run("solid.extrude", json!({"distance":3.0,"operation":"join","name":format!("{body} rear pad")}))?;
     if !preview {
         run(
             "solid.chamfer",
@@ -853,7 +809,7 @@ fn build_sg90_motor_body(
                 "body": body,
                 "distance": 0.4,
                 "tangent_chain": false,
-                "edges": [[hole_x, hole_y, 3.0]],
+                "edges": [[hole_x - 0.65, hole_y, 3.0]],
             }),
         )?;
     }
@@ -866,45 +822,29 @@ fn sg90_brick_positions(
     pattern: &str,
     grid_x: f64,
     support_start: f64,
-    support_length: f64,
     support_y: f64,
 ) -> Vec<[f64; 2]> {
     let side_x = [4.0, grid_x - 4.0];
     let mut positions = Vec::new();
     if pattern == "sides" {
         for x in side_x {
-            // The two 8 mm bricks share the support's 16 mm Y extent exactly.
-            positions.extend([support_y + 4.0, support_y + 12.0].map(|y| [x, y]));
+            positions.extend([support_y - 4.0, support_y + 4.0, support_y + 12.0].map(|y| [x, y]));
         }
     }
     if pattern == "front" {
         let front_y = support_y + 20.0;
-        if support_length == 24.0 {
-            positions.extend(
-                [
-                    support_start + 4.0,
-                    support_start + 12.0,
-                    support_start + 20.0,
-                ]
+        positions.extend(
+            [support_start + 4.0, support_start + 12.0, support_start + 20.0]
                 .map(|x| [x, front_y]),
-            );
-        } else {
-            positions.extend(
-                [support_start + 4.0, support_start + support_length - 4.0].map(|x| [x, front_y]),
-            );
-        }
+        );
     }
     if pattern == "around" {
-        // The opposite row has four bricks on 3×4 and five on 3×5; four side bricks complete it.
-        let front_x = if grid_x == 32.0 {
-            vec![4.0, 12.0, 20.0, 28.0]
-        } else {
-            vec![4.0, 12.0, 20.0, grid_x - 12.0, grid_x - 4.0]
-        };
+        // Five bricks at the front and three on each side make eleven total.
+        let front_x = vec![4.0, 12.0, 20.0, 28.0, 36.0];
         let front_y = support_y + 20.0;
         positions.extend(front_x.into_iter().map(|x| [x, front_y]));
         for x in side_x {
-            positions.extend([support_y + 4.0, support_y + 12.0].map(|y| [x, y]));
+            positions.extend([support_y - 4.0, support_y + 4.0, support_y + 12.0].map(|y| [x, y]));
         }
     }
     positions
@@ -1713,7 +1653,6 @@ fn initial_dialog_values(entry: &str, params: &Value) -> bool {
         }
         "motors" => {
             params.get("motor").and_then(Value::as_str) == Some("sg90")
-                && params.get("layout").and_then(Value::as_str) == Some("3-4-3")
                 && params.get("brick_pattern").and_then(Value::as_str) == Some("around")
                 && params.get("place_beside").and_then(Value::as_bool) == Some(true)
         }
@@ -1766,7 +1705,7 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
             .unwrap_or("sg90")
         {
             "sg90-shaft" => &["place_beside"],
-            _ => &["layout", "brick_pattern", "place_beside"],
+            _ => &["brick_pattern", "place_beside"],
         },
         "cover" => &[
             "length",
