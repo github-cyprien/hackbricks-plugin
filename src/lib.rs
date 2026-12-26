@@ -480,12 +480,7 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     let support_y = BRICK_SIZE;
     let body = unique_body_name("Motors SG90", "3-5-3")?;
 
-    let brick_positions = sg90_brick_positions(
-        brick_pattern,
-        grid_x,
-        support_start,
-        support_y,
-    );
+    let brick_positions = sg90_brick_positions(brick_pattern, grid_x, support_start, support_y);
     build_sg90_motor_body(
         &body,
         grid_x,
@@ -762,13 +757,26 @@ fn build_sg90_motor_body(
     let dy = support_y + 4.0;
     let place_point = |x: f64, y: f64| [centre_x - y, dy + x - 2.125];
     let outer = [
-        [-9.875, -12.0], [14.125, -12.0], [14.125, 12.0], [-9.875, 12.0],
-        [-9.875, 6.1], [9.875, 6.1], [9.875, -6.1], [-9.875, -6.1],
-    ].map(|[x, y]| place_point(x, y));
-    run("sketch.create", json!({"plane":"XY", "name":format!("{body} U profile")}))?;
+        [-9.875, -12.0],
+        [14.125, -12.0],
+        [14.125, 12.0],
+        [-9.875, 12.0],
+        [-9.875, 6.1],
+        [9.875, 6.1],
+        [9.875, -6.1],
+        [-9.875, -6.1],
+    ]
+    .map(|[x, y]| place_point(x, y));
+    run(
+        "sketch.create",
+        json!({"plane":"XY", "name":format!("{body} U profile")}),
+    )?;
     run("sketch.line", json!({"closed":true,"points":outer}))?;
     run("sketch.finish", json!({}))?;
-    run("solid.extrude", json!({"distance":4.0,"operation":"new","name":format!("{body} U extrusion"),"body_name":body}))?;
+    run(
+        "solid.extrude",
+        json!({"distance":4.0,"operation":"new","name":format!("{body} U extrusion"),"body_name":body}),
+    )?;
 
     let mut tools = Vec::new();
     for (index, [x, y]) in brick_positions.iter().enumerate() {
@@ -794,14 +802,22 @@ fn build_sg90_motor_body(
 
     // Add the exact 4.4 × 12.2 mm rear pad and Ø1.3 mm fixing hole from the supplied model.
     let [hole_x, hole_y] = place_point(7.375, 0.0);
-    let pad = [
-        [5.475, -6.1], [9.875, -6.1], [9.875, 6.1], [5.475, 6.1],
-    ].map(|[x, y]| place_point(x, y));
-    run("sketch.create", json!({"plane":"XY","name":format!("{body} rear reinforcement")}))?;
+    let pad =
+        [[5.475, -6.1], [9.875, -6.1], [9.875, 6.1], [5.475, 6.1]].map(|[x, y]| place_point(x, y));
+    run(
+        "sketch.create",
+        json!({"plane":"XY","name":format!("{body} rear reinforcement")}),
+    )?;
     run("sketch.line", json!({"closed":true,"points":pad}))?;
-    run("sketch.circle.center", json!({"center":[hole_x,hole_y],"radius":0.65}))?;
+    run(
+        "sketch.circle.center",
+        json!({"center":[hole_x,hole_y],"radius":0.65}),
+    )?;
     run("sketch.finish", json!({}))?;
-    run("solid.extrude", json!({"distance":3.0,"operation":"join","name":format!("{body} rear pad")}))?;
+    run(
+        "solid.extrude",
+        json!({"distance":3.0,"operation":"join","name":format!("{body} rear pad")}),
+    )?;
     if !preview {
         run(
             "solid.chamfer",
@@ -834,8 +850,12 @@ fn sg90_brick_positions(
     if pattern == "front" {
         let front_y = support_y + 20.0;
         positions.extend(
-            [support_start + 4.0, support_start + 12.0, support_start + 20.0]
-                .map(|x| [x, front_y]),
+            [
+                support_start + 4.0,
+                support_start + 12.0,
+                support_start + 20.0,
+            ]
+            .map(|x| [x, front_y]),
         );
     }
     if pattern == "around" {
