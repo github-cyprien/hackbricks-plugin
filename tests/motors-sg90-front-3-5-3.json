@@ -3,14 +3,14 @@
   "description": "The fixed SG90 3-5-3 support has three bricks at the front.",
   "params": {
     "remember": false,
-    "motor": "sg90",
+    "motor": "sg90-opposite",
     "brick_pattern": "front",
     "place_beside": false
   },
   "expect": {
     "reply": {
       "result": {
-        "motor": "sg90",
+        "motor": "sg90-opposite",
         "layout": "3-5-3",
         "grid": [
           3,
@@ -19,8 +19,8 @@
         ],
         "brick_pattern": "front",
         "bricks": 3,
-        "body": "hb-motor-sg90-3-5-3",
-        "component": "hb-motor-sg90-3-5-3",
+        "body": "hb-motor-sg90-opposite-shaft-3-5-3",
+        "component": "hb-motor-sg90-opposite-shaft-3-5-3",
         "offset": [
           0,
           0

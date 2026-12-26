@@ -1,0 +1,34 @@
+{
+  "entry": "motors",
+  "description": "The SG90 side shaft support uses the sg90_shaft.sc U-profile with five front bricks and two bricks on each side.",
+  "params": {
+    "remember": false,
+    "motor": "sg90-side-shaft",
+    "brick_pattern": "around",
+    "place_beside": false
+  },
+  "expect": {
+    "reply": {
+      "result": {
+        "motor": "sg90-side-shaft",
+        "layout": "2-5-2",
+        "grid": [
+          3,
+          5,
+          1
+        ],
+        "brick_pattern": "around",
+        "bricks": 9,
+        "body": "hb-motor-sg90-side-shaft-2-5-2",
+        "component": "hb-motor-sg90-side-shaft-2-5-2",
+        "offset": [
+          0,
+          0
+        ]
+      }
+    },
+    "model": {
+      "body_count": 1
+    }
+  }
+}

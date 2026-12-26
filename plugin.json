@@ -1,7 +1,7 @@
 {
   "id": "hackbricks",
   "name": "HackBricks",
-  "version": "0.9.7",
+  "version": "0.9.8",
   "description": "Adds HackBricks parts, hardware, SG90 motor support including a shaft brick, gears, springs and covers. Needs SolidCraft 0.60.",
   "min_host_version": "0.60.0",
   "updates": {
@@ -1159,12 +1159,8 @@
             "motor": {
               "type": "string",
               "title": "Motor",
-              "default": "sg90",
+              "default": "sg90-opposite",
               "oneOf": [
-                {
-                  "const": "sg90",
-                  "title": "SG90 servo"
-                },
                 {
                   "const": "sg90-opposite",
                   "title": "SG90 opposite shaft"
@@ -1172,6 +1168,10 @@
                 {
                   "const": "sg90-shaft",
                   "title": "SG90 servo shaft"
+                },
+                {
+                  "const": "sg90-side-shaft",
+                  "title": "SG90 side shaft"
                 }
               ]
             },
@@ -1195,7 +1195,10 @@
                 }
               ],
               "x-solidcraft-visible-when": {
-                "in": ["sg90", "sg90-opposite"],
+                "in": [
+                  "sg90-opposite",
+                  "sg90-side-shaft"
+                ],
                 "field": "motor"
               }
             },

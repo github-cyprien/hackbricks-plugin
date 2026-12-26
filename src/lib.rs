@@ -456,24 +456,22 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     let motor = params
         .get("motor")
         .and_then(Value::as_str)
-        .unwrap_or("sg90")
+        .unwrap_or("sg90-opposite")
         .to_ascii_lowercase();
     if motor == "sg90-shaft" {
         return make_sg90_shaft(params);
     }
-    let opposite = motor == "sg90-opposite";
-    if motor != "sg90" && !opposite {
+    if motor == "sg90-side-shaft" {
+        return make_sg90_side_shaft(params);
+    }
+    if motor != "sg90-opposite" {
         return Err(invalid(
             "motor",
-            "must be SG90, SG90 opposite shaft or SG90 servo shaft",
+            "must be SG90 opposite shaft, SG90 servo shaft or SG90 side shaft",
         ));
     }
-    let (middle, support_length, support_width) = if opposite {
-        // The brick cradle keeps its 24 mm footprint; only the servo cavity width differs.
-        (5_u32, 24.0, 11.8)
-    } else {
-        (5_u32, 24.0, 12.2)
-    };
+    // The brick cradle keeps its 24 mm footprint with the 11.8 mm cavity width.
+    let (middle, support_length, support_width) = (5_u32, 24.0, 11.8);
     let brick_pattern = params
         .get("brick_pattern")
         .and_then(Value::as_str)
@@ -487,11 +485,7 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     let support_start = grid_x / 2.0 - support_length / 2.0;
     // Start the cradle one brick row behind the front row; its shaft stays on the middle row at Y=12.
     let support_y = BRICK_SIZE;
-    let (family, dimensions) = if opposite {
-        ("Motors SG90 opposite shaft", "3-5-3")
-    } else {
-        ("Motors SG90", "3-5-3")
-    };
+    let (family, dimensions) = ("Motors SG90 opposite shaft", "3-5-3");
     let body = unique_body_name(family, dimensions)?;
 
     let brick_positions = sg90_brick_positions(brick_pattern, grid_x, support_start, support_y);
@@ -514,7 +508,7 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         },
     )?;
     Ok(json!({
-        "motor": if opposite { "sg90-opposite" } else { "sg90" },
+        "motor": "sg90-opposite",
         "layout": "3-5-3",
         "grid": [3, middle, 1],
         "brick_pattern": brick_pattern,
@@ -525,6 +519,141 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         "preview": preview,
     })
     .to_string())
+}
+
+/// Builds the fixed 2-5-2 SG90 side-shaft support from the supplied sg90_shaft.sc profile.
+fn make_sg90_side_shaft(params: &Value) -> Result<String, PluginError> {
+    let brick_pattern = params
+        .get("brick_pattern")
+        .and_then(Value::as_str)
+        .unwrap_or("around");
+    if !["sides", "front", "around"].contains(&brick_pattern) {
+        return Err(invalid("brick_pattern", "must be sides, front or around"));
+    }
+    let place = flag(params, "place_beside", true)?;
+    let preview = is_preview()?;
+    let body = unique_body_name("Motors SG90 side shaft", "2-5-2")?;
+    let brick_positions = sg90_side_shaft_brick_positions(brick_pattern);
+    build_sg90_side_shaft_body(&body, &brick_positions, preview)?;
+    let offset = into_component(
+        &body,
+        Settle {
+            place,
+            align_y: false,
+            ground_z: true,
+        },
+    )?;
+    Ok(json!({
+        "motor": "sg90-side-shaft",
+        "layout": "2-5-2",
+        "grid": [3, 5, 1],
+        "brick_pattern": brick_pattern,
+        "bricks": brick_positions.len() as u32,
+        "body": body,
+        "component": body,
+        "offset": offset,
+        "preview": preview,
+    })
+    .to_string())
+}
+
+/// Returns brick centers for the SG90 side-shaft support (2 bricks on each side, 3 or 5 in front).
+fn sg90_side_shaft_brick_positions(pattern: &str) -> Vec<[f64; 2]> {
+    let mut positions = Vec::new();
+    if pattern == "sides" {
+        for x in [4.0, 36.0] {
+            positions.extend([4.0, 12.0].map(|y| [x, y]));
+        }
+    }
+    if pattern == "front" {
+        positions.extend([12.0, 20.0, 28.0].map(|x| [x, 20.0]));
+    }
+    if pattern == "around" {
+        positions.extend([4.0, 12.0, 20.0, 28.0, 36.0].map(|x| [x, 20.0]));
+        for x in [4.0, 36.0] {
+            positions.extend([4.0, 12.0].map(|y| [x, y]));
+        }
+    }
+    positions
+}
+
+/// Builds the SG90 side-shaft U-profile (16 × 24 × 4 mm) and 1.2 mm center pad from sg90_shaft.sc.
+fn build_sg90_side_shaft_body(
+    body: &str,
+    brick_positions: &[[f64; 2]],
+    preview: bool,
+) -> Result<(), PluginError> {
+    // Rotate sg90_shaft.sc by 90° so it opens along -Y and its closed back touches the front row at Y=16.
+    let place_point = |x: f64, y: f64| [20.0 - y, x + 5.375];
+    let outer = [
+        [-5.375, -12.0],
+        [10.625, -12.0],
+        [10.625, 12.0],
+        [-5.375, 12.0],
+        [-5.375, 6.1],
+        [5.375, 6.1],
+        [5.375, -6.1],
+        [-5.375, -6.1],
+    ]
+    .map(|[x, y]| place_point(x, y));
+    run(
+        "sketch.create",
+        json!({"plane":"XY", "name":format!("{body} U profile")}),
+    )?;
+    run("sketch.line", json!({"closed":true,"points":outer}))?;
+    run("sketch.finish", json!({}))?;
+    run(
+        "solid.extrude",
+        json!({"distance":4.0,"operation":"new","name":format!("{body} U extrusion"),"body_name":body}),
+    )?;
+
+    let mut tools = Vec::with_capacity(brick_positions.len());
+    for (index, [x, y]) in brick_positions.iter().enumerate() {
+        let brick = format!("{body} brick {}", index + 1);
+        let brick_x = if (*x - 4.0).abs() < f64::EPSILON {
+            *x + 0.01
+        } else if (*x - 36.0).abs() < f64::EPSILON {
+            *x - 0.01
+        } else {
+            *x
+        };
+        brick_up(&brick, [brick_x, *y, BRICK_HEIGHT / 2.0], preview)?;
+        tools.push(brick);
+    }
+    let refs: Vec<&str> = tools.iter().map(String::as_str).collect();
+    join(body, &refs)?;
+
+    // Exact 4.4 × 12.2 × 1.2 mm pad and Ø1.3 mm fixing hole from sg90_shaft.sc.
+    let [hole_x, hole_y] = place_point(2.875, 0.0);
+    let pad =
+        [[0.975, -6.1], [5.375, -6.1], [5.375, 6.1], [0.975, 6.1]].map(|[x, y]| place_point(x, y));
+    run(
+        "sketch.create",
+        json!({"plane":"XY","name":format!("{body} center pad")}),
+    )?;
+    run("sketch.line", json!({"closed":true,"points":pad}))?;
+    run(
+        "sketch.circle.center",
+        json!({"center":[hole_x, hole_y],"radius":0.65}),
+    )?;
+    run("sketch.finish", json!({}))?;
+    run(
+        "solid.extrude",
+        json!({"distance":1.2,"operation":"join","name":format!("{body} center pad extrusion")}),
+    )?;
+    if !preview {
+        run(
+            "solid.chamfer",
+            json!({
+                "body": body,
+                "distance": 0.4,
+                "tangent_chain": false,
+                "edges": [[hole_x - 0.65, hole_y, 1.2]],
+            }),
+        )?;
+    }
+
+    Ok(())
 }
 
 /// Builds three brick cells with the current sg90_center cube as the middle cell.
@@ -779,15 +908,15 @@ fn build_sg90_motor_body(
     let profile_start = 2.125 - half_len;
     let profile_end = 2.125 + half_len;
     let closing_bar = if support_width < 12.0 { 4.25 } else { 0.0 };
+    let slot_end = profile_end - closing_bar;
     let outer = [
         [profile_start, -12.0],
         [profile_end, -12.0],
         [profile_end, 12.0],
         [profile_start, 12.0],
         [profile_start, half_width],
-        [profile_start + closing_bar, half_width],
-        [profile_end, half_width],
-        [profile_end, -half_width],
+        [slot_end, half_width],
+        [slot_end, -half_width],
         [profile_start, -half_width],
     ]
     .map(|[x, y]| place_point(x, y));
@@ -1608,7 +1737,7 @@ fn settings_key(entry: &str, params: &Value) -> Option<String> {
         "motors" => params
             .get("motor")
             .and_then(Value::as_str)
-            .unwrap_or("sg90"),
+            .unwrap_or("sg90-opposite"),
         "cover" => params
             .get("cover_type")
             .and_then(Value::as_str)
@@ -1650,7 +1779,7 @@ fn setting_kind(entry: &str, params: &Value) -> Option<String> {
             params
                 .get("motor")
                 .and_then(Value::as_str)
-                .unwrap_or("sg90")
+                .unwrap_or("sg90-opposite")
                 .to_string(),
         ),
         "cover" => Some(
@@ -1696,7 +1825,7 @@ fn initial_dialog_values(entry: &str, params: &Value) -> bool {
                 && params.get("place_beside").and_then(Value::as_bool) == Some(true)
         }
         "motors" => {
-            params.get("motor").and_then(Value::as_str) == Some("sg90")
+            params.get("motor").and_then(Value::as_str) == Some("sg90-opposite")
                 && params.get("brick_pattern").and_then(Value::as_str) == Some("around")
                 && params.get("place_beside").and_then(Value::as_bool) == Some(true)
         }
@@ -1746,7 +1875,7 @@ fn remembered_params(entry: &str, params: &Value) -> Value {
         "motors" => match params
             .get("motor")
             .and_then(Value::as_str)
-            .unwrap_or("sg90")
+            .unwrap_or("sg90-opposite")
         {
             "sg90-shaft" => &["place_beside"],
             _ => &["brick_pattern", "place_beside"],
@@ -4257,6 +4386,7 @@ fn canonical_body_name(family: &str, dims: &str) -> String {
         "Motors SG90" => format!("hb-motor-sg90-{dims}"),
         "Motors SG90 opposite shaft" => format!("hb-motor-sg90-opposite-shaft-{dims}"),
         "Motors SG90 shaft" => format!("hb-motor-sg90-shaft-{}", dims.replace(' ', "-")),
+        "Motors SG90 side shaft" => format!("hb-motor-sg90-side-shaft-{}", dims.replace(' ', "-")),
         "Cover" => {
             let (kind, remainder) = dims.split_once('-').unwrap_or((dims, ""));
             let (dimensions, thickness) = remainder.rsplit_once('-').unwrap_or((remainder, ""));
