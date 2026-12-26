@@ -461,10 +461,18 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     if motor == "sg90-shaft" {
         return make_sg90_shaft(params);
     }
-    if motor != "sg90" {
-        return Err(invalid("motor", "must be SG90 or SG90 servo shaft"));
+    let opposite = motor == "sg90-opposite";
+    if motor != "sg90" && !opposite {
+        return Err(invalid(
+            "motor",
+            "must be SG90, SG90 opposite shaft or SG90 servo shaft",
+        ));
     }
-    let (middle, support_length) = (5_u32, 24.0);
+    let (middle, support_length, support_width) = if opposite {
+        (5_u32, 22.5, 11.8)
+    } else {
+        (5_u32, 24.0, 12.2)
+    };
     let brick_pattern = params
         .get("brick_pattern")
         .and_then(Value::as_str)
@@ -478,7 +486,12 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     let support_start = grid_x / 2.0 - support_length / 2.0;
     // Start the cradle one brick row behind the front row; its shaft stays on the middle row at Y=12.
     let support_y = BRICK_SIZE;
-    let body = unique_body_name("Motors SG90", "3-5-3")?;
+    let (family, dimensions) = if opposite {
+        ("Motors SG90 opposite shaft", "3-5-3")
+    } else {
+        ("Motors SG90", "3-5-3")
+    };
+    let body = unique_body_name(family, dimensions)?;
 
     let brick_positions = sg90_brick_positions(brick_pattern, grid_x, support_start, support_y);
     build_sg90_motor_body(
@@ -486,6 +499,8 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         grid_x,
         support_start,
         support_y,
+        support_length,
+        support_width,
         &brick_positions,
         preview,
     )?;
@@ -498,7 +513,7 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         },
     )?;
     Ok(json!({
-        "motor": "sg90",
+        "motor": if opposite { "sg90-opposite" } else { "sg90" },
         "layout": "3-5-3",
         "grid": [3, middle, 1],
         "brick_pattern": brick_pattern,
@@ -749,6 +764,8 @@ fn build_sg90_motor_body(
     grid_x: f64,
     support_start: f64,
     support_y: f64,
+    support_length: f64,
+    support_width: f64,
     brick_positions: &[[f64; 2]],
     preview: bool,
 ) -> Result<(), PluginError> {
@@ -756,15 +773,17 @@ fn build_sg90_motor_body(
     // Rotate the submitted U by 90° so it opens away from the three-brick front row.
     let dy = support_y + 4.0;
     let place_point = |x: f64, y: f64| [centre_x - y, dy + x - 2.125];
+    let half_len = support_length / 2.0;
+    let half_width = support_width / 2.0;
     let outer = [
-        [-9.875, -12.0],
-        [14.125, -12.0],
-        [14.125, 12.0],
-        [-9.875, 12.0],
-        [-9.875, 6.1],
-        [9.875, 6.1],
-        [9.875, -6.1],
-        [-9.875, -6.1],
+        [-half_len, -12.0],
+        [24.0 - half_len, -12.0],
+        [24.0 - half_len, 12.0],
+        [-half_len, 12.0],
+        [-half_len, half_width],
+        [half_len, half_width],
+        [half_len, -half_width],
+        [-half_len, -half_width],
     ]
     .map(|[x, y]| place_point(x, y));
     run(
@@ -4231,6 +4250,7 @@ fn canonical_body_name(family: &str, dims: &str) -> String {
         "Spring" => format!("hb-spring-{}", dims.replace('-', "x")),
         "Wheel" => format!("hb-wheel-d{dims}"),
         "Motors SG90" => format!("hb-motor-sg90-{dims}"),
+        "Motors SG90 opposite shaft" => format!("hb-motor-sg90-opposite-shaft-{dims}"),
         "Motors SG90 shaft" => format!("hb-motor-sg90-shaft-{}", dims.replace(' ', "-")),
         "Cover" => {
             let (kind, remainder) = dims.split_once('-').unwrap_or((dims, ""));

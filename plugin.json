@@ -1166,6 +1166,10 @@
                   "title": "SG90 servo"
                 },
                 {
+                  "const": "sg90-opposite",
+                  "title": "SG90 opposite shaft"
+                },
+                {
                   "const": "sg90-shaft",
                   "title": "SG90 servo shaft"
                 }
@@ -1191,7 +1195,7 @@
                 }
               ],
               "x-solidcraft-visible-when": {
-                "eq": "sg90",
+                "in": ["sg90", "sg90-opposite"],
                 "field": "motor"
               }
             },
