@@ -775,15 +775,17 @@ fn build_sg90_motor_body(
     let place_point = |x: f64, y: f64| [centre_x - y, dy + x - 2.125];
     let half_len = support_length / 2.0;
     let half_width = support_width / 2.0;
+    let profile_start = 2.125 - half_len;
+    let profile_end = 2.125 + half_len;
     let outer = [
-        [-half_len, -12.0],
-        [24.0 - half_len, -12.0],
-        [24.0 - half_len, 12.0],
-        [-half_len, 12.0],
-        [-half_len, half_width],
-        [half_len, half_width],
-        [half_len, -half_width],
-        [-half_len, -half_width],
+        [profile_start, -12.0],
+        [profile_end, -12.0],
+        [profile_end, 12.0],
+        [profile_start, 12.0],
+        [profile_start, half_width],
+        [profile_end, half_width],
+        [profile_end, -half_width],
+        [profile_start, -half_width],
     ]
     .map(|[x, y]| place_point(x, y));
     run(
