@@ -778,33 +778,19 @@ fn build_sg90_motor_body(
     let half_width = support_width / 2.0;
     let profile_start = 2.125 - half_len;
     let profile_end = 2.125 + half_len;
-    let profile = if support_width < 12.0 {
-        vec![
-            [profile_start, -12.0],
-            [profile_end, -12.0],
-            [profile_end, 12.0],
-            [profile_start, 12.0],
-            [profile_start, half_width],
-            [profile_start + 4.25, half_width],
-            [profile_start + 4.25, -half_width],
-            [profile_start, -half_width],
-        ]
-    } else {
-        vec![
-            [profile_start, -12.0],
-            [profile_end, -12.0],
-            [profile_end, 12.0],
-            [profile_start, 12.0],
-            [profile_start, half_width],
-            [profile_end, half_width],
-            [profile_end, -half_width],
-            [profile_start, -half_width],
-        ]
-    };
-    let outer: Vec<[f64; 2]> = profile
-        .into_iter()
-        .map(|[x, y]| place_point(x, y))
-        .collect();
+    let closing_bar = if support_width < 12.0 { 4.25 } else { 0.0 };
+    let outer = [
+        [profile_start, -12.0],
+        [profile_end, -12.0],
+        [profile_end, 12.0],
+        [profile_start, 12.0],
+        [profile_start, half_width],
+        [profile_start + closing_bar, half_width],
+        [profile_end, half_width],
+        [profile_end, -half_width],
+        [profile_start, -half_width],
+    ]
+    .map(|[x, y]| place_point(x, y));
     run(
         "sketch.create",
         json!({"plane":"XY", "name":format!("{body} U profile")}),
