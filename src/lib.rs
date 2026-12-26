@@ -469,7 +469,8 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
         ));
     }
     let (middle, support_length, support_width) = if opposite {
-        (5_u32, 22.5, 11.8)
+        // The brick cradle keeps its 24 mm footprint; only the servo cavity width differs.
+        (5_u32, 24.0, 11.8)
     } else {
         (5_u32, 24.0, 12.2)
     };
