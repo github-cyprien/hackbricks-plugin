@@ -206,12 +206,12 @@ Le dépôt gagnerait à définir quelques **skills** dédiés (par ex. dans `.ag
 ## Plan de refactoring recommandé
 
 ### 1. Corrections rapides (impact immédiat)
-- [ ] Aligner `min_host_version` entre `plugin.json`, `README.md` et `solidcraft-workshop.json`.
-- [ ] Corriger la valeur par défaut de `LF` (`2` vs `4`).
-- [ ] Supprimer le caractère invisible `U+2060` dans `"Clip"`.
-- [ ] Retirer `document.metadata` et `body.rename` de `plugin.json`.
-- [ ] Corriger `"Placer à côté"`, les descriptions copiées-collées de `plugin.json` et les docstrings périmées.
-- [ ] Nettoyer `Cargo.toml` (`name` / `version`) et les fichiers/assets inutilisés.
+- [x] Aligner `min_host_version` entre `plugin.json`, `README.md` et `solidcraft-workshop.json`.
+- [x] Corriger la valeur par défaut de `LF` (`2` vs `4`).
+- [x] Supprimer le caractère invisible `U+2060` dans `"Clip"`.
+- [x] Retirer les capacités inutilisées `document.metadata` et `body.rename` de `plugin.json`.
+- [x] Corriger `"Placer à côté"`, les descriptions copiées-collées de `plugin.json` et les docstrings périmées.
+- [x] Nettoyer `Cargo.toml` (`name` / `version`) et retirer les assets sans référence.
 
 ### 2. Factorisation légère
 - [ ] Utiliser `cut()` / `join()` partout, ajouter `intersect()` et un helper commun pour `component.from_bodies`.

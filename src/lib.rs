@@ -1,25 +1,7 @@
-//! HackBricks: generates HackBricks parts in the open design.
-//!
-//! The `part` entry makes a HackBrick part: eight families, chosen by `family`: C (a 3D grid), L and
-//! LF (L shaped), S and U (three segments), T (a straight strip whose bricks alternate between
-//! flat and stood on edge), TC (the same strip turned 90° in the plan, two arms sharing a
-//! corner) and M (a breakout-board mount, from the board's length and width). Every cell is the standard HackBrick: an 8 x 8 x 4 mm block with an hourglass hole
-//! through it (two cones meeting at a 2.6 mm waist) and 0.2 mm chamfers on its twelve outer edges.
-//! Holes point up (Z), except the walls of L, S and U, whose bricks are turned 90° so their holes
-//! point along Y, the stood-up bricks of T (turned about Y, holes along X) and the stood-up bricks
-//! of the TC X arm (turned about X, holes along Y). L, S and U also have 8 x 4 x 4 mm junction
-//! blocks with the same chamfers. Cells are one brick pitch apart (8 mm in X and Y); a part rests
-//! on Z=0 (centred in X and Y), its bricks joined into one body, placed in its own component.
-//!
-//! The `attach` entry makes fasteners and parts that lock HackBricks together. The `clip` (clip-x)
-//! is a 4 × length mm bar of three coaxial frusta along X, 3.2 mm thick, with a 2.0 → 3.2 mm
-//! trapezoidal slot through it. The `locker` is a vertical peg, Ø 5.1 mm, tapering from 1.8 mm
-//! wide at the bottom to 2.9 mm at the top; its reinforced version widens to 2.0–3.0 mm and adds
-//! a notch in the top.
-//!
-//! Its fasteners are a countersunk slotted screw, an easy-head screw, a hex nut and an easy-head
-//! nut. Screws and nuts share one modelled trapezoidal thread (Custom
-//! Tr5.3x1.25) so they mate, with FDM clearance in the nut.
+//! HackBricks generates brick families, board mounts, fasteners, gears, wheels, springs, SG90
+//! supports and covers in the open design. Standard bricks are 8 × 8 × 4 mm, with an hourglass
+//! hole and chamfered outer edges. Screws and nuts share a modelled trapezoidal thread; gears use a
+//! polygonal involute tooth profile.
 
 wit_bindgen::generate!({ path: "wit", world: "command-dialog-plugin" });
 
@@ -953,7 +935,7 @@ fn build_sg90_motor_body(
     let refs: Vec<&str> = tools.iter().map(String::as_str).collect();
     join(body, &refs)?;
 
-    // Add the exact 4.4 × 12.2 mm rear pad and Ø1.3 mm fixing hole from the supplied model.
+    // Add the exact 4.4 × 12.2 × 1.2 mm rear pad and Ø1.3 mm fixing hole from the supplied model.
     let [hole_x, hole_y] = place_point(7.375, 0.0);
     let pad =
         [[5.475, -6.1], [9.875, -6.1], [9.875, 6.1], [5.475, 6.1]].map(|[x, y]| place_point(x, y));
@@ -969,7 +951,7 @@ fn build_sg90_motor_body(
     run("sketch.finish", json!({}))?;
     run(
         "solid.extrude",
-        json!({"distance":3.0,"operation":"join","name":format!("{body} rear pad")}),
+        json!({"distance":1.2,"operation":"join","name":format!("{body} rear pad")}),
     )?;
     if !preview {
         run(
@@ -978,7 +960,7 @@ fn build_sg90_motor_body(
                 "body": body,
                 "distance": 0.4,
                 "tangent_chain": false,
-                "edges": [[hole_x - 0.65, hole_y, 3.0]],
+                "edges": [[hole_x - 0.65, hole_y, 1.2]],
             }),
         )?;
     }
@@ -1941,7 +1923,7 @@ fn make_part(params: &Value) -> Result<String, PluginError> {
             )
         }
         "LF" => {
-            let l = count(params, "length", 4)?;
+            let l = count(params, "length", 2)?;
             let w = count(params, "width", 2)?;
             make_cells(
                 "LF",
@@ -3772,9 +3754,8 @@ fn make_screw_part(
     .to_string())
 }
 
-/// Builds a nut: a hex block across flats 8 or an easy-head knob, `height` steps of 4 mm tall
-/// (4, 8, 12, 16 or 20 mm) and centred on the origin, with a threaded hole. Placed in its own
-/// component.
+/// Builds a hex nut or easy-head knob, `height` steps of 4 mm (4 to 40 mm), centred on the
+/// origin with a threaded hole. Placed in its own component.
 fn make_nut(kind: &str, strong: bool, height: u32, place: bool) -> Result<String, PluginError> {
     let base = if kind == "nut_hex" { "hex" } else { "easy" };
     let mut dims = base.to_string();
@@ -4207,7 +4188,7 @@ fn settle_bodies(bodies_to_place: &[String], opts: Settle) -> Result<[f64; 2], P
             return Err(invalid(
                 "place_beside",
                 format!(
-                    "no free spot within {} mm along +X; uncheck Placer à côté",
+                    "no free spot within {} mm along +X; turn off Place beside",
                     STEP * MAX_STEPS as f64
                 ),
             ));
