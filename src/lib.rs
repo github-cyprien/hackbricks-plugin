@@ -209,7 +209,7 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
     let rim_radius = size as f64 / 2.0;
     let tip_radius = rim_radius + 0.6;
     let inner_radius = rim_radius - 2.0;
-    let sketch = format!("{root} profile");
+    let sketch = unique_feature_name(&format!("{root} profile"))?;
     run("sketch.create", json!({"name": sketch, "plane": "XY"}))?;
     run(
         "sketch.line",
@@ -254,16 +254,7 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
             .flat_map(|d| [(*d, 0.0), (-*d, 0.0), (0.0, *d), (0.0, -*d)]),
     );
     for (x, y) in hole_positions {
-        for (z, radius, top_radius) in [(0.0, 3.4, 2.6), (2.0, 2.6, 3.4)] {
-            run(
-                "solid.cone",
-                json!({
-                    "base": [x, y, z], "axis": "Z", "height": 2.0,
-                    "radius": radius, "top_radius": top_radius,
-                    "operation": "cut", "targets": [root]
-                }),
-            )?;
-        }
+        hole(&root, [x, y, 2.0], Z)?;
     }
     settle_bodies(
         &[root.clone()],
@@ -273,17 +264,7 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
             ground_z: true,
         },
     )?;
-    let made = reply("component.from_bodies", json!({"bodies": [root]}))?;
-    if !made
-        .get("components")
-        .and_then(Value::as_array)
-        .is_some_and(|items| !items.is_empty())
-    {
-        return Err(invalid(
-            "component",
-            "the wheel was not made into a component",
-        ));
-    }
+    component_from_bodies(&[root.as_str()])?;
     Ok(json!({"size_mm": size, "teeth": 16, "body": root}).to_string())
 }
 
@@ -365,7 +346,8 @@ fn make_spring(params: &Value) -> Result<String, PluginError> {
     let span = spring as f64 * BRICK_SIZE;
     let start_y = before as f64 * BRICK_SIZE - centre_y - BRICK_SIZE / 2.0;
     let path_span = span + 2.0 * ANCHOR_DEPTH;
-    let samples = spring as usize * 64 + 24;
+    let (samples_per_module, anchor_samples) = if preview { (16, 16) } else { (64, 24) };
+    let samples = spring as usize * samples_per_module + anchor_samples;
     let mut side_a = Vec::with_capacity(samples + 1);
     let mut side_b = Vec::with_capacity(samples + 1);
     for i in 0..=samples {
@@ -578,10 +560,8 @@ fn build_sg90_side_shaft_body(
         [-5.375, -6.1],
     ]
     .map(|[x, y]| place_point(x, y));
-    run(
-        "sketch.create",
-        json!({"plane":"XY", "name":format!("{body} U profile")}),
-    )?;
+    let profile = unique_feature_name(&format!("{body} U profile"))?;
+    run("sketch.create", json!({"plane":"XY", "name":profile}))?;
     run("sketch.line", json!({"closed":true,"points":outer}))?;
     run("sketch.finish", json!({}))?;
     run(
@@ -609,10 +589,8 @@ fn build_sg90_side_shaft_body(
     let [hole_x, hole_y] = place_point(2.875, 0.0);
     let pad =
         [[0.975, -6.1], [5.375, -6.1], [5.375, 6.1], [0.975, 6.1]].map(|[x, y]| place_point(x, y));
-    run(
-        "sketch.create",
-        json!({"plane":"XY","name":format!("{body} center pad")}),
-    )?;
+    let pad_sketch = unique_feature_name(&format!("{body} center pad"))?;
+    run("sketch.create", json!({"plane":"XY","name":pad_sketch}))?;
     run("sketch.line", json!({"closed":true,"points":pad}))?;
     run(
         "sketch.circle.center",
@@ -902,10 +880,8 @@ fn build_sg90_motor_body(
         [profile_start, -half_width],
     ]
     .map(|[x, y]| place_point(x, y));
-    run(
-        "sketch.create",
-        json!({"plane":"XY", "name":format!("{body} U profile")}),
-    )?;
+    let profile = unique_feature_name(&format!("{body} U profile"))?;
+    run("sketch.create", json!({"plane":"XY", "name":profile}))?;
     run("sketch.line", json!({"closed":true,"points":outer}))?;
     run("sketch.finish", json!({}))?;
     run(
@@ -939,10 +915,8 @@ fn build_sg90_motor_body(
     let [hole_x, hole_y] = place_point(7.375, 0.0);
     let pad =
         [[5.475, -6.1], [9.875, -6.1], [9.875, 6.1], [5.475, 6.1]].map(|[x, y]| place_point(x, y));
-    run(
-        "sketch.create",
-        json!({"plane":"XY","name":format!("{body} rear reinforcement")}),
-    )?;
+    let reinforcement = unique_feature_name(&format!("{body} rear reinforcement"))?;
+    run("sketch.create", json!({"plane":"XY","name":reinforcement}))?;
     run("sketch.line", json!({"closed":true,"points":pad}))?;
     run(
         "sketch.circle.center",
@@ -1253,37 +1227,9 @@ fn add_cover_wall(
 fn build_cover_brick_x(body: &str, center: [f64; 3], preview: bool) -> Result<(), PluginError> {
     cover_box(body, BRICK_HEIGHT, BRICK_SIZE, BRICK_SIZE, center)?;
     if preview {
-        run(
-            "solid.cylinder",
-            json!({
-                "radius": 2.6,
-                "height": BRICK_HEIGHT + 2.0,
-                "base": [center[0] - BRICK_HEIGHT / 2.0 - 1.0, center[1], center[2]],
-                "axis": X,
-                "operation": "cut",
-                "targets": [body],
-            }),
-        )?;
+        preview_hole(body, center, X)?;
     } else {
-        for (x, radius, top_radius) in [
-            (center[0] - BRICK_HEIGHT / 2.0, 3.4, 2.6),
-            (center[0], 2.6, 3.4),
-        ]
-        .iter()
-        {
-            run(
-                "solid.cone",
-                json!({
-                    "radius": radius,
-                    "top_radius": top_radius,
-                    "height": BRICK_HEIGHT / 2.0,
-                    "base": [x, center[1], center[2]],
-                    "axis": X,
-                    "operation": "cut",
-                    "targets": [body],
-                }),
-            )?;
-        }
+        hole(body, center, X)?;
     }
     Ok(())
 }
@@ -1381,17 +1327,8 @@ fn make_gears(params: &Value) -> Result<String, PluginError> {
             ground_z: true,
         },
     )?;
-    let made = reply("component.from_bodies", json!({"bodies": bodies}))?;
-    if !made
-        .get("components")
-        .and_then(Value::as_array)
-        .is_some_and(|items| !items.is_empty())
-    {
-        return Err(invalid(
-            "component",
-            "the gears were not made into a component",
-        ));
-    }
+    let body_refs: Vec<&str> = bodies.iter().map(String::as_str).collect();
+    component_from_bodies(&body_refs)?;
     Ok(
         json!({"teeth_a": teeth_a, "teeth_b": teeth_b, "bodies": bodies, "component": root})
             .to_string(),
@@ -1425,7 +1362,7 @@ fn build_gear_body(
     preview: bool,
 ) -> Result<(), PluginError> {
     const THICKNESS: f64 = 4.0;
-    let sketch = format!("{body} profile");
+    let sketch = unique_feature_name(&format!("{body} profile"))?;
     run("sketch.create", json!({"name": sketch, "plane": "XY"}))?;
     let points = involute_gear_outline(teeth, preview);
     run(
@@ -1459,20 +1396,7 @@ fn build_gear_body(
         );
     }
     for (x, y) in hole_positions {
-        run(
-            "solid.cone",
-            json!({
-                "radius": 3.4, "top_radius": 2.6, "height": THICKNESS / 2.0,
-                "base": [x, y, 0.0], "axis": "Z", "operation": "cut", "targets": [body],
-            }),
-        )?;
-        run(
-            "solid.cone",
-            json!({
-                "radius": 2.6, "top_radius": 3.4, "height": THICKNESS / 2.0,
-                "base": [x, y, THICKNESS / 2.0], "axis": "Z", "operation": "cut", "targets": [body],
-            }),
-        )?;
+        hole(body, [x, y, THICKNESS / 2.0], Z)?;
     }
     Ok(())
 }
@@ -1708,24 +1632,7 @@ fn selector_field(entry: &str) -> Option<&'static str> {
 }
 
 fn settings_key(entry: &str, params: &Value) -> Option<String> {
-    let kind = match entry {
-        "part" => params.get("family").and_then(Value::as_str).unwrap_or("C"),
-        "attach" => params
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or("screw_easy"),
-        "gears" => "gears",
-        "spring" => "spring",
-        "motors" => params
-            .get("motor")
-            .and_then(Value::as_str)
-            .unwrap_or("sg90-opposite"),
-        "cover" => params
-            .get("cover_type")
-            .and_then(Value::as_str)
-            .unwrap_or("CPC"),
-        _ => return None,
-    };
+    let kind = setting_kind(entry, params)?;
     Some(format!("{REMEMBER_KEY_PREFIX}{entry}.{kind}"))
 }
 
@@ -1970,6 +1877,7 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
     let place = flag(params, "place_beside", true)?;
     let board_length = number(params, "board_length", 27.0, 8.0, 240.0)?;
     let board_width = number(params, "board_width", 27.5, 5.0, 200.0)?;
+    let row_spacing = ((board_width + BRICK_SIZE + MOUNT_MARGIN) / BRICK_SIZE).ceil() * BRICK_SIZE;
 
     let holes = ((board_length + MOUNT_MARGIN + MOUNT_GUARD) / BRICK_SIZE).ceil() as u32;
     let row_len = holes as f64 * BRICK_SIZE;
@@ -2004,8 +1912,6 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
         let opposite_name = unique_body_name("Brick mount opposite", &dims)?;
         build_mount_support(&opposite_name, holes, row_len, x_shift, y_shift, preview)?;
 
-        let row_spacing =
-            ((board_width + BRICK_SIZE + MOUNT_MARGIN) / BRICK_SIZE).ceil() * BRICK_SIZE;
         run(
             "solid.move",
             json!({
@@ -2030,8 +1936,7 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
         let board_name = unique_body_name("Electronics board", &dims)?;
         // Keep the board in the same slot whether or not its opposite support is present. With
         // only one support, the board extends outward from its clamp rather than over the brick row.
-        let board_center_x = row_center_x
-            - ((board_width + BRICK_SIZE + MOUNT_MARGIN) / BRICK_SIZE).ceil() * BRICK_SIZE / 2.0;
+        let board_center_x = row_center_x - row_spacing / 2.0;
         run(
             "solid.box",
             json!({
@@ -2063,17 +1968,8 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
             ground_z: true,
         },
     )?;
-    let made_component = reply("component.from_bodies", json!({"bodies": group}))?;
-    if !made_component
-        .get("components")
-        .and_then(Value::as_array)
-        .is_some_and(|components| !components.is_empty())
-    {
-        return Err(invalid(
-            "component",
-            "the new bodies were not made into a component",
-        ));
-    }
+    let group_refs: Vec<&str> = group.iter().map(String::as_str).collect();
+    component_from_bodies(&group_refs)?;
     Ok(json!({
         "family": "M",
         "type": "breakout",
@@ -2084,7 +1980,7 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
         "component": body,
         "board_body": board_body,
         "opposite_body": opposite_body,
-        "opposite_row_spacing_mm": if opposite_mount { ((board_width + BRICK_SIZE + MOUNT_MARGIN) / BRICK_SIZE).ceil() * BRICK_SIZE } else { 0.0 },
+        "opposite_row_spacing_mm": if opposite_mount { row_spacing } else { 0.0 },
         "offset": offset,
     })
     .to_string())
@@ -2097,7 +1993,7 @@ fn engrave_board_text(
     centre_x: f64,
     centre_y: f64,
 ) -> Result<(), PluginError> {
-    let sketch = format!("{board} text sketch");
+    let sketch = unique_feature_name(&format!("{board} text sketch"))?;
     run(
         "sketch.create",
         json!({
@@ -2336,22 +2232,6 @@ fn tick_cutters(
     Ok(names)
 }
 
-/// Cuts every cutter in `tools` out of `body`, in one boolean.
-fn cut(body: &str, tools: &[String]) -> Result<(), PluginError> {
-    if tools.is_empty() {
-        return Ok(());
-    }
-    run(
-        "solid.combine",
-        json!({
-            "target": body,
-            "tools": tools,
-            "operation": "cut",
-            "keep_tools": false,
-        }),
-    )
-}
-
 // --- Command helpers ----------------------------------------------------------------------
 
 /// Runs a command and ignores its reply.
@@ -2366,14 +2246,49 @@ fn reply(command: &str, params: Value) -> Result<Value, PluginError> {
     serde_json::from_str(&text).map_err(|e| invalid(command, e))
 }
 
+/// Makes `bodies` into a component and verifies that SolidCraft returned one.
+fn component_from_bodies(bodies: &[&str]) -> Result<(), PluginError> {
+    let made = reply("component.from_bodies", json!({"bodies": bodies}))?;
+    if made
+        .get("components")
+        .and_then(Value::as_array)
+        .is_some_and(|components| !components.is_empty())
+    {
+        Ok(())
+    } else {
+        Err(invalid(
+            "component",
+            "the requested bodies were not made into a component",
+        ))
+    }
+}
+
 /// Joins `tools` into `target`.
 fn join(target: &str, tools: &[&str]) -> Result<(), PluginError> {
+    combine(target, tools, "join")
+}
+
+/// Cuts `tools` out of `target`.
+fn cut(target: &str, tools: &[String]) -> Result<(), PluginError> {
+    if tools.is_empty() {
+        return Ok(());
+    }
+    let refs: Vec<&str> = tools.iter().map(String::as_str).collect();
+    combine(target, &refs, "cut")
+}
+
+/// Intersects `target` with `tools`.
+fn intersect(target: &str, tools: &[&str]) -> Result<(), PluginError> {
+    combine(target, tools, "intersect")
+}
+
+fn combine(target: &str, tools: &[&str], operation: &str) -> Result<(), PluginError> {
     run(
         "solid.combine",
         json!({
             "target": target,
             "tools": tools,
-            "operation": "join",
+            "operation": operation,
             "keep_tools": false,
         }),
     )
@@ -3146,15 +3061,7 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
                     "body_name": thickness,
                 }),
             )?;
-            run(
-                "solid.combine",
-                json!({
-                    "target": body,
-                    "tools": [thickness],
-                    "operation": "intersect",
-                    "keep_tools": false,
-                }),
-            )?;
+            intersect(&body, &[thickness.as_str()])?;
             if kind == "clip_a" {
                 let slot = format!("{body}__preview_slot");
                 run(
@@ -3167,15 +3074,7 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
                         "body_name": slot,
                     }),
                 )?;
-                run(
-                    "solid.combine",
-                    json!({
-                        "target": body,
-                        "tools": [slot],
-                        "operation": "cut",
-                        "keep_tools": false,
-                    }),
-                )?;
+                cut(&body, &[slot])?;
             }
             let offset = finish_attach_preview(&body, place)?;
             let mut result = json!({
@@ -3330,15 +3229,7 @@ fn cut_locker_profile(
         )?;
         tools.push(tool);
     }
-    run(
-        "solid.combine",
-        json!({
-            "target": body,
-            "tools": tools,
-            "operation": "cut",
-            "keep_tools": false,
-        }),
-    )?;
+    cut(body, &tools)?;
 
     if notch {
         let notch_body = format!("{body}__notch");
@@ -3352,15 +3243,7 @@ fn cut_locker_profile(
                 "body_name": notch_body,
             }),
         )?;
-        run(
-            "solid.combine",
-            json!({
-                "target": body,
-                "tools": [notch_body],
-                "operation": "cut",
-                "keep_tools": false,
-            }),
-        )?;
+        cut(body, &[notch_body])?;
     }
     Ok(())
 }
@@ -3420,15 +3303,7 @@ fn make_clip_piece(
             "body_name": thickness,
         }),
     )?;
-    run(
-        "solid.combine",
-        json!({
-            "target": body,
-            "tools": [thickness],
-            "operation": "intersect",
-            "keep_tools": false,
-        }),
-    )?;
+    intersect(&body, &[thickness.as_str()])?;
 
     // The slot: a trapezoid prism through Z, closed at -h/2 + 1.6, its sides tapering out to the
     // open +X end. Box A bounds x and z; the two turned boxes cut away the regions beyond
@@ -3492,24 +3367,8 @@ fn make_clip_piece(
             "origin": [x0, -half0, 0.0],
         }),
     )?;
-    run(
-        "solid.combine",
-        json!({
-            "target": slot,
-            "tools": [upper, lower],
-            "operation": "cut",
-            "keep_tools": false,
-        }),
-    )?;
-    run(
-        "solid.combine",
-        json!({
-            "target": body,
-            "tools": [slot],
-            "operation": "cut",
-            "keep_tools": false,
-        }),
-    )?;
+    cut(&slot, &[upper, lower])?;
+    cut(&body, &[slot])?;
 
     // The M4 hole runs the whole length (a little past both ends) and the countersink opens the
     // +X face to 5.8 mm; cut both, so their union is removed.
@@ -3530,15 +3389,7 @@ fn make_clip_piece(
             M4_FRAISE_TOP,
             M4_FRAISE_DEPTH,
         )?;
-        run(
-            "solid.combine",
-            json!({
-                "target": body,
-                "tools": [hole, fraise],
-                "operation": "cut",
-                "keep_tools": false,
-            }),
-        )?;
+        cut(&body, &[hole, fraise])?;
     }
 
     let offset = into_component(
@@ -3700,15 +3551,7 @@ fn make_screw_part(
                 "body_name": slot,
             }),
         )?;
-        run(
-            "solid.combine",
-            json!({
-                "target": head,
-                "tools": [slot],
-                "operation": "cut",
-                "keep_tools": false,
-            }),
-        )?;
+        cut(&head, &[slot])?;
     } else {
         easy_knob(&head, 0.0, EASY_KNOB_HEIGHT)?;
         let collar = format!("{head}__collar");
@@ -3803,15 +3646,7 @@ fn make_nut(kind: &str, strong: bool, height: u32, place: bool) -> Result<String
                     }),
                 )?;
             }
-            run(
-                "solid.combine",
-                json!({
-                    "target": body,
-                    "tools": [band],
-                    "operation": "intersect",
-                    "keep_tools": false,
-                }),
-            )?;
+            intersect(&body, &[band.as_str()])?;
         }
     } else {
         easy_knob(&body, -tall / 2.0, tall)?;
@@ -3951,23 +3786,28 @@ fn brick_up(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginError> {
         }),
     )?;
     if preview {
-        preview_hole(body, b)?;
+        preview_hole(body, b, Z)?;
     } else {
-        hole(body, b)?;
+        hole(body, b, Z)?;
         chamfer(body, b)?;
     }
     Ok(())
 }
 
 /// A fast, straight cylindrical hole for the brick preview.
-fn preview_hole(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
+fn preview_hole(body: &str, b: [f64; 3], axis: [f64; 3]) -> Result<(), PluginError> {
+    let base = [
+        b[0] - axis[0] * (BRICK_HEIGHT / 2.0 + 1.0),
+        b[1] - axis[1] * (BRICK_HEIGHT / 2.0 + 1.0),
+        b[2] - axis[2] * (BRICK_HEIGHT / 2.0 + 1.0),
+    ];
     run(
         "solid.cylinder",
         json!({
             "radius": 2.6,
             "height": BRICK_HEIGHT + 2.0,
-            "base": [b[0], b[1], b[2] - BRICK_HEIGHT / 2.0 - 1.0],
-            "axis": "Z",
+            "base": base,
+            "axis": axis,
             "operation": "cut",
             "targets": [body],
         }),
@@ -4058,17 +3898,7 @@ fn into_component(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
     } else {
         [0.0, 0.0]
     };
-    let moved = reply("component.from_bodies", json!({"bodies": [body]}))?;
-    let made_component = moved
-        .get("components")
-        .and_then(Value::as_array)
-        .is_some_and(|components| !components.is_empty());
-    if !made_component {
-        return Err(invalid(
-            "component",
-            "the new body was not made into a component",
-        ));
-    }
+    component_from_bodies(&[body])?;
     Ok(offset)
 }
 
@@ -4225,16 +4055,21 @@ fn boxes_overlap(a: &[f64; 6], b: &[f64; 6]) -> bool {
     a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2] && a[4] < b[5] && a[5] > b[4]
 }
 
-/// The hourglass hole through the brick centred at `b`.
-fn hole(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
+/// The hourglass hole through the brick centred at `b`, along `axis`.
+fn hole(body: &str, b: [f64; 3], axis: [f64; 3]) -> Result<(), PluginError> {
+    let lower_base = [
+        b[0] - axis[0] * BRICK_HEIGHT / 2.0,
+        b[1] - axis[1] * BRICK_HEIGHT / 2.0,
+        b[2] - axis[2] * BRICK_HEIGHT / 2.0,
+    ];
     run(
         "solid.cone",
         json!({
             "radius": 3.4,
             "top_radius": 2.6,
             "height": BRICK_HEIGHT / 2.0,
-            "base": [b[0], b[1], b[2] - BRICK_HEIGHT / 2.0],
-            "axis": "Z",
+            "base": lower_base,
+            "axis": axis,
             "operation": "cut",
             "targets": [body],
         }),
@@ -4246,7 +4081,7 @@ fn hole(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
             "top_radius": 3.4,
             "height": BRICK_HEIGHT / 2.0,
             "base": [b[0], b[1], b[2]],
-            "axis": "Z",
+            "axis": axis,
             "operation": "cut",
             "targets": [body],
         }),

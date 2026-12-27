@@ -214,12 +214,12 @@ Le dépôt gagnerait à définir quelques **skills** dédiés (par ex. dans `.ag
 - [x] Nettoyer `Cargo.toml` (`name` / `version`) et retirer les assets sans référence.
 
 ### 2. Factorisation légère
-- [ ] Utiliser `cut()` / `join()` partout, ajouter `intersect()` et un helper commun pour `component.from_bodies`.
-- [ ] Extraire `row_spacing` dans `make_mount`.
-- [ ] Faire appeler `setting_kind()` par `settings_key()`.
-- [ ] Paramétrer `hole()` par l’axe et le réutiliser dans `wheel`, `gears` et `cover`.
-- [ ] Réduire `samples` dans `make_spring` en mode `preview`.
-- [ ] Utiliser `unique_feature_name()` pour les sketchs de `wheel`, `gears`, `board_text` et des supports SG90.
+- [x] Utiliser `cut()` / `join()` partout, ajouter `intersect()` et un helper commun pour `component.from_bodies`.
+- [x] Extraire `row_spacing` dans `make_mount`.
+- [x] Faire appeler `setting_kind()` par `settings_key()`.
+- [x] Paramétrer `hole()` par l’axe et le réutiliser dans `wheel`, `gears` et `cover`.
+- [x] Réduire `samples` dans `make_spring` en mode `preview`.
+- [x] Utiliser `unique_feature_name()` pour les sketchs de `wheel`, `gears`, `board_text` et des supports SG90.
 
 ### 3. Outillage & CI/CD
 - [x] Ajouter `[profile.dev-wasm]`, `--dev`, `--no-test`, `--fast` et le debounce dans `scripts/watch.sh`.
