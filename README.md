@@ -35,6 +35,8 @@ hardware directly in your SolidCraft document.
 
 Requires SolidCraft 0.64 or later.
 
+The distributable `plugin.json` is generated from `plugin.template.json`; after editing the template, run `python3 scripts/generate_plugin_json.py`.
+
 ## Installation
 
 1. [Download and install SolidCraft](https://solidcraft.io/download/).

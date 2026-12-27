@@ -229,7 +229,7 @@ Le dépôt gagnerait à définir quelques **skills** dédiés (par ex. dans `.ag
 - [ ] Créer les skills agents décrits en section 6.
 
 ### 4. Structuration durable
-- [ ] Découper `src/lib.rs` en modules thématiques.
-- [ ] Remplacer les chaînes par des `enum` (en particulier pour `route_entry` et `canonical_body_name`).
-- [ ] Mutualiser ou générer les schémas répétitifs de `plugin.json`.
-- [ ] Ajouter des tests unitaires Rust pour la logique géométrique pure.
+- [x] Découper `src/lib.rs` en modules thématiques.
+- [x] Remplacer les chaînes par des `enum` (en particulier pour `route_entry` et `canonical_body_name`).
+- [x] Mutualiser ou générer les schémas répétitifs de `plugin.json`.
+- [x] Ajouter des tests unitaires Rust pour la logique géométrique pure.

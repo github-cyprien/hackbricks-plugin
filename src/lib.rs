@@ -131,7 +131,111 @@ const X: [f64; 3] = [1.0, 0.0, 0.0];
 const Y: [f64; 3] = [0.0, 1.0, 0.0];
 const Z: [f64; 3] = [0.0, 0.0, 1.0];
 
+mod geometry;
+mod naming;
+mod placement;
+mod settings;
+
+use geometry::*;
+use naming::*;
+use placement::*;
+use settings::*;
+
 struct Plugin;
+
+#[derive(Clone, Copy)]
+enum Operation {
+    Part,
+    Attach,
+    Gears,
+    Spring,
+    Motors,
+    Wheel,
+    Cover,
+}
+
+impl Operation {
+    fn key(self) -> &'static str {
+        match self {
+            Self::Part => "part",
+            Self::Attach => "attach",
+            Self::Gears => "gears",
+            Self::Spring => "spring",
+            Self::Motors => "motors",
+            Self::Wheel => "wheel",
+            Self::Cover => "cover",
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum BrickEntry {
+    C,
+    Lf,
+    L,
+    T,
+    Tc,
+    Mount,
+    S,
+    U,
+}
+
+#[derive(Clone, Copy)]
+enum AttachEntry {
+    EasyScrew,
+    EasyNut,
+    SlotScrew,
+    HexNut,
+    ClipA,
+    Clip,
+    Locker,
+    ClipM4,
+}
+
+#[derive(Clone, Copy)]
+enum FixedEntryValue {
+    Brick(BrickEntry),
+    Attach(AttachEntry),
+}
+
+impl FixedEntryValue {
+    fn field_value(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Brick(family) => (
+                "family",
+                match family {
+                    BrickEntry::C => "C",
+                    BrickEntry::Lf => "LF",
+                    BrickEntry::L => "L",
+                    BrickEntry::T => "T",
+                    BrickEntry::Tc => "TC",
+                    BrickEntry::Mount => "M",
+                    BrickEntry::S => "S",
+                    BrickEntry::U => "U",
+                },
+            ),
+            Self::Attach(kind) => (
+                "type",
+                match kind {
+                    AttachEntry::EasyScrew => "screw_easy",
+                    AttachEntry::EasyNut => "nut_easy",
+                    AttachEntry::SlotScrew => "screw_slot",
+                    AttachEntry::HexNut => "nut_hex",
+                    AttachEntry::ClipA => "clip_a",
+                    AttachEntry::Clip => "clip",
+                    AttachEntry::Locker => "locker",
+                    AttachEntry::ClipM4 => "clip_m4",
+                },
+            ),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct EntryRoute {
+    operation: Operation,
+    fixed_value: Option<FixedEntryValue>,
+}
 
 /// Where the top return of a vertical part is, or none for the L.
 #[derive(Clone, Copy)]
@@ -144,58 +248,122 @@ enum Top {
 impl Guest for Plugin {
     fn execute(entry: String, params: String) -> Result<String, PluginError> {
         let mut params: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
-        let (operation, fixed_value) =
+        let route =
             route_entry(&entry).ok_or_else(|| invalid("entry", format!("no entry `{entry}`")))?;
-        if let Some(value) = fixed_value {
-            let field = if operation == "part" {
-                "family"
-            } else {
-                "type"
-            };
+        if let Some(fixed_value) = route.fixed_value {
+            let (field, value) = fixed_value.field_value();
             params[field] = Value::String(value.to_owned());
         }
-        let result = match operation {
-            "part" => make_part(&params),
-            "attach" => make_attach(&params),
-            "gears" => make_gears(&params),
-            "spring" => make_spring(&params),
-            "motors" => make_motors(&params),
-            "wheel" => make_wheel(&params),
-            "cover" => make_cover(&params),
-            _ => unreachable!("route_entry only returns known operations"),
+        let result = match route.operation {
+            Operation::Part => make_part(&params),
+            Operation::Attach => make_attach(&params),
+            Operation::Gears => make_gears(&params),
+            Operation::Spring => make_spring(&params),
+            Operation::Motors => make_motors(&params),
+            Operation::Wheel => make_wheel(&params),
+            Operation::Cover => make_cover(&params),
         }?;
         if flag(&params, "remember", false)? && !is_preview()? {
-            save_remembered(operation, &params)?;
+            save_remembered(route.operation.key(), &params)?;
         }
         Ok(result)
     }
 }
 
-fn route_entry(entry: &str) -> Option<(&'static str, Option<&'static str>)> {
+fn route_entry(entry: &str) -> Option<EntryRoute> {
     let route = match entry {
-        "part" => ("part", None),
-        "attach" => ("attach", None),
-        "brick-c" => ("part", Some("C")),
-        "brick-lf" => ("part", Some("LF")),
-        "brick-l" => ("part", Some("L")),
-        "brick-t" => ("part", Some("T")),
-        "brick-tc" => ("part", Some("TC")),
-        "brick-m" => ("part", Some("M")),
-        "brick-s" => ("part", Some("S")),
-        "brick-u" => ("part", Some("U")),
-        "attach-screw-easy" => ("attach", Some("screw_easy")),
-        "attach-nut-easy" => ("attach", Some("nut_easy")),
-        "attach-screw-slot" => ("attach", Some("screw_slot")),
-        "attach-nut-hex" => ("attach", Some("nut_hex")),
-        "attach-clip-a" => ("attach", Some("clip_a")),
-        "attach-clip" => ("attach", Some("clip")),
-        "attach-locker" => ("attach", Some("locker")),
-        "attach-clip-m4" => ("attach", Some("clip_m4")),
-        "gears" => ("gears", None),
-        "spring" => ("spring", None),
-        "motors" => ("motors", None),
-        "wheel" => ("wheel", None),
-        "cover" => ("cover", None),
+        "part" => EntryRoute {
+            operation: Operation::Part,
+            fixed_value: None,
+        },
+        "attach" => EntryRoute {
+            operation: Operation::Attach,
+            fixed_value: None,
+        },
+        "brick-c" => EntryRoute {
+            operation: Operation::Part,
+            fixed_value: Some(FixedEntryValue::Brick(BrickEntry::C)),
+        },
+        "brick-lf" => EntryRoute {
+            operation: Operation::Part,
+            fixed_value: Some(FixedEntryValue::Brick(BrickEntry::Lf)),
+        },
+        "brick-l" => EntryRoute {
+            operation: Operation::Part,
+            fixed_value: Some(FixedEntryValue::Brick(BrickEntry::L)),
+        },
+        "brick-t" => EntryRoute {
+            operation: Operation::Part,
+            fixed_value: Some(FixedEntryValue::Brick(BrickEntry::T)),
+        },
+        "brick-tc" => EntryRoute {
+            operation: Operation::Part,
+            fixed_value: Some(FixedEntryValue::Brick(BrickEntry::Tc)),
+        },
+        "brick-m" => EntryRoute {
+            operation: Operation::Part,
+            fixed_value: Some(FixedEntryValue::Brick(BrickEntry::Mount)),
+        },
+        "brick-s" => EntryRoute {
+            operation: Operation::Part,
+            fixed_value: Some(FixedEntryValue::Brick(BrickEntry::S)),
+        },
+        "brick-u" => EntryRoute {
+            operation: Operation::Part,
+            fixed_value: Some(FixedEntryValue::Brick(BrickEntry::U)),
+        },
+        "attach-screw-easy" => EntryRoute {
+            operation: Operation::Attach,
+            fixed_value: Some(FixedEntryValue::Attach(AttachEntry::EasyScrew)),
+        },
+        "attach-nut-easy" => EntryRoute {
+            operation: Operation::Attach,
+            fixed_value: Some(FixedEntryValue::Attach(AttachEntry::EasyNut)),
+        },
+        "attach-screw-slot" => EntryRoute {
+            operation: Operation::Attach,
+            fixed_value: Some(FixedEntryValue::Attach(AttachEntry::SlotScrew)),
+        },
+        "attach-nut-hex" => EntryRoute {
+            operation: Operation::Attach,
+            fixed_value: Some(FixedEntryValue::Attach(AttachEntry::HexNut)),
+        },
+        "attach-clip-a" => EntryRoute {
+            operation: Operation::Attach,
+            fixed_value: Some(FixedEntryValue::Attach(AttachEntry::ClipA)),
+        },
+        "attach-clip" => EntryRoute {
+            operation: Operation::Attach,
+            fixed_value: Some(FixedEntryValue::Attach(AttachEntry::Clip)),
+        },
+        "attach-locker" => EntryRoute {
+            operation: Operation::Attach,
+            fixed_value: Some(FixedEntryValue::Attach(AttachEntry::Locker)),
+        },
+        "attach-clip-m4" => EntryRoute {
+            operation: Operation::Attach,
+            fixed_value: Some(FixedEntryValue::Attach(AttachEntry::ClipM4)),
+        },
+        "gears" => EntryRoute {
+            operation: Operation::Gears,
+            fixed_value: None,
+        },
+        "spring" => EntryRoute {
+            operation: Operation::Spring,
+            fixed_value: None,
+        },
+        "motors" => EntryRoute {
+            operation: Operation::Motors,
+            fixed_value: None,
+        },
+        "wheel" => EntryRoute {
+            operation: Operation::Wheel,
+            fixed_value: None,
+        },
+        "cover" => EntryRoute {
+            operation: Operation::Cover,
+            fixed_value: None,
+        },
         _ => return None,
     };
     Some(route)
@@ -205,7 +373,7 @@ fn route_entry(entry: &str) -> Option<(&'static str, Option<&'static str>)> {
 fn make_wheel(params: &Value) -> Result<String, PluginError> {
     let size = wheel_size(params)?;
     let preview = is_preview()?;
-    let root = unique_body_name("Wheel", &size.to_string())?;
+    let root = unique_body_name(BodyName::Wheel { diameter: size })?;
     let rim_radius = size as f64 / 2.0;
     let tip_radius = rim_radius + 0.6;
     let inner_radius = rim_radius - 2.0;
@@ -286,40 +454,6 @@ fn wheel_size(params: &Value) -> Result<u32, PluginError> {
     Ok(size)
 }
 
-fn wheel_outline(rim_radius: f64, tip_radius: f64, preview: bool) -> Vec<[f64; 2]> {
-    const TEETH: usize = 16;
-    let pitch = std::f64::consts::TAU / TEETH as f64;
-    let half_width: f64 = 0.4;
-    let alpha = (half_width / rim_radius).asin();
-    let mut points = Vec::with_capacity(TEETH * 12);
-    for i in 0..TEETH {
-        let theta = i as f64 * pitch;
-        points.push([
-            rim_radius * (theta - alpha).cos(),
-            rim_radius * (theta - alpha).sin(),
-        ]);
-        let (sin_t, cos_t) = theta.sin_cos();
-        let radial = [cos_t, sin_t];
-        let tangent = [-sin_t, cos_t];
-        for offset in [-half_width, half_width] {
-            points.push([
-                tip_radius * radial[0] + offset * tangent[0],
-                tip_radius * radial[1] + offset * tangent[1],
-            ]);
-        }
-        points.push([
-            rim_radius * (theta + alpha).cos(),
-            rim_radius * (theta + alpha).sin(),
-        ]);
-        let segments = if preview { 2 } else { 8 };
-        for step in 1..segments {
-            let a = theta + alpha + (pitch - 2.0 * alpha) * step as f64 / segments as f64;
-            points.push([rim_radius * a.cos(), rim_radius * a.sin()]);
-        }
-    }
-    points
-}
-
 /// Builds an upright HackBricks spring between two rows of standard bricks.
 fn make_spring(params: &Value) -> Result<String, PluginError> {
     let before = count_range(params, "before", 2, 1, 30)?;
@@ -329,8 +463,11 @@ fn make_spring(params: &Value) -> Result<String, PluginError> {
     let preview = is_preview()?;
     let total = before + spring + after;
     let centre_y = (total as f64 - 1.0) * BRICK_SIZE / 2.0;
-    let description = format!("{before}-{spring}-{after}");
-    let body = unique_body_name("Spring", &description)?;
+    let body = unique_body_name(BodyName::Spring {
+        before,
+        length: spring,
+        after,
+    })?;
     let before_body = body.clone();
     let after_body = format!("{body}__after");
     let wave_body = format!("{body}__flexure");
@@ -449,8 +586,7 @@ fn make_motors(params: &Value) -> Result<String, PluginError> {
     let support_start = grid_x / 2.0 - support_length / 2.0;
     // Start the cradle one brick row behind the front row; its shaft stays on the middle row at Y=12.
     let support_y = BRICK_SIZE;
-    let (family, dimensions) = ("Motors SG90 opposite shaft", "3-5-3");
-    let body = unique_body_name(family, dimensions)?;
+    let body = unique_body_name(BodyName::Motor(MotorStyle::Opposite))?;
 
     let brick_positions = sg90_brick_positions(brick_pattern, grid_x, support_start, support_y);
     build_sg90_motor_body(
@@ -496,7 +632,7 @@ fn make_sg90_side_shaft(params: &Value) -> Result<String, PluginError> {
     }
     let place = flag(params, "place_beside", true)?;
     let preview = is_preview()?;
-    let body = unique_body_name("Motors SG90 side shaft", "2-5-2")?;
+    let body = unique_body_name(BodyName::Motor(MotorStyle::SideShaft))?;
     let brick_positions = sg90_side_shaft_brick_positions(brick_pattern);
     build_sg90_side_shaft_body(&body, &brick_positions, preview)?;
     let offset = into_component(
@@ -620,7 +756,7 @@ fn build_sg90_side_shaft_body(
 fn make_sg90_shaft(params: &Value) -> Result<String, PluginError> {
     let place = flag(params, "place_beside", true)?;
     let preview = is_preview()?;
-    let root = unique_body_name("Motors SG90 shaft", "3-hole")?;
+    let root = unique_body_name(BodyName::Motor(MotorStyle::ServoShaft))?;
     let left = format!("{root} left brick");
     let right = format!("{root} right brick");
 
@@ -1002,15 +1138,22 @@ fn make_cover(params: &Value) -> Result<String, PluginError> {
     let width_mm = width as f64 * BRICK_SIZE;
     let length_mm = length as f64 * BRICK_SIZE;
     let height_mm = height as f64 * BRICK_SIZE;
-    let dimensions = if cover_type == "CPC" {
-        format!(
-            "{cover_type}-{length}x{width}x{height}-{}",
-            millimetres(wall)
-        )
-    } else {
-        format!("{cover_type}-{length}x{width}-{}", millimetres(wall))
+    let style = match cover_type.as_str() {
+        "CPC" => CoverStyle::Box,
+        "CP" => CoverStyle::Plate,
+        "CPV" => CoverStyle::Vertical,
+        "CPW" => CoverStyle::Wall,
+        _ => unreachable!("cover type was validated above"),
     };
-    let body = unique_body_name("Cover", &dimensions)?;
+    let mut dimensions = vec![length, width];
+    if height > 0 {
+        dimensions.push(height);
+    }
+    let body = unique_body_name(BodyName::Cover {
+        style,
+        dimensions,
+        thickness_mm: wall,
+    })?;
     let mut tools = Vec::new();
 
     match cover_type.as_str() {
@@ -1294,11 +1437,10 @@ fn make_gears(params: &Value) -> Result<String, PluginError> {
         return Err(invalid("teeth_b", "must be no larger than the first gear"));
     }
     let place = flag(params, "place_beside", true)?;
-    let description = match teeth_b {
-        Some(b) => format!("{teeth_a}-{b}"),
-        None => teeth_a.to_string(),
-    };
-    let root = unique_body_name("Gear", &description)?;
+    let root = unique_body_name(BodyName::Gear {
+        first: teeth_a,
+        second: teeth_b,
+    })?;
     let bodies = vec![root.clone()];
     build_gear_body(
         &root,
@@ -1403,133 +1545,15 @@ fn build_gear_body(
 
 /// Samples a module-1 involute outline into one closed sketch polyline. Short root and tip arcs
 /// soften the transitions while the flank samples follow the involute from the base circle.
-fn involute_gear_outline(teeth: u32, preview: bool) -> Vec<[f64; 2]> {
-    let count = teeth as usize;
-    let pitch_radius = teeth as f64 / 2.0;
-    let root_radius = pitch_radius - 1.25;
-    let outer_radius = pitch_radius + 1.0;
-    let pressure = 20.0_f64.to_radians();
-    let base_radius = pitch_radius * pressure.cos();
-    let half_pitch = std::f64::consts::PI / teeth as f64;
-    let pitch_half_thickness = std::f64::consts::PI / (2.0 * teeth as f64);
-    let involute_pressure = pressure.tan() - pressure;
-    let base_half_width = base_radius * (pitch_half_thickness + involute_pressure);
-    let root_half_width = 1.1;
-    let flank_segments = if preview { 2 } else { 6 };
-    let root_arc_segments = if preview { 1 } else { 4 };
-    let tip_arc_segments = if preview { 1 } else { 4 };
-    let mut outline = Vec::with_capacity(
-        count * (flank_segments * 2 + root_arc_segments * 2 + tip_arc_segments + 2),
-    );
-
-    for tooth in 0..count {
-        let center = std::f64::consts::TAU * tooth as f64 / teeth as f64;
-        let valley_angle = center - half_pitch;
-        outline.push(polar_point(root_radius, valley_angle));
-
-        let root_half_angle = (root_half_width / root_radius).atan();
-        for sample in 1..=root_arc_segments {
-            let f = sample as f64 / root_arc_segments as f64;
-            outline.push(polar_point(
-                root_radius,
-                valley_angle + f * (half_pitch - root_half_angle),
-            ));
-        }
-
-        for sample in 0..=flank_segments {
-            let r =
-                root_radius + (outer_radius - root_radius) * sample as f64 / flank_segments as f64;
-            let half_width = involute_half_width(
-                r,
-                root_radius,
-                base_radius,
-                root_half_width,
-                base_half_width,
-                pitch_half_thickness,
-                involute_pressure,
-            );
-            if sample == 0 {
-                continue;
-            }
-            outline.push(polar_point(r, center - (half_width / r).atan()));
-        }
-
-        let tip_half_width = involute_half_width(
-            outer_radius,
-            root_radius,
-            base_radius,
-            root_half_width,
-            base_half_width,
-            pitch_half_thickness,
-            involute_pressure,
-        );
-        let tip_left = center - (tip_half_width / outer_radius).atan();
-        let tip_right = center + (tip_half_width / outer_radius).atan();
-        for sample in 1..=tip_arc_segments {
-            let f = sample as f64 / tip_arc_segments as f64;
-            outline.push(polar_point(
-                outer_radius,
-                tip_left + f * (tip_right - tip_left),
-            ));
-        }
-
-        for sample in (0..flank_segments).rev() {
-            let r =
-                root_radius + (outer_radius - root_radius) * sample as f64 / flank_segments as f64;
-            let half_width = involute_half_width(
-                r,
-                root_radius,
-                base_radius,
-                root_half_width,
-                base_half_width,
-                pitch_half_thickness,
-                involute_pressure,
-            );
-            outline.push(polar_point(r, center + (half_width / r).atan()));
-        }
-
-        let right_root_angle = center + root_half_angle;
-        // The end of this arc lands exactly on the next tooth's `valley_angle`; leave that
-        // endpoint to the next iteration so the closed polyline has no zero-length segment.
-        for sample in 1..root_arc_segments {
-            let f = sample as f64 / root_arc_segments as f64;
-            outline.push(polar_point(
-                root_radius,
-                right_root_angle + f * (half_pitch - root_half_angle),
-            ));
-        }
-    }
-    outline
-}
-
-fn involute_half_width(
-    radius: f64,
-    root_radius: f64,
-    base_radius: f64,
-    root_half_width: f64,
-    base_half_width: f64,
-    pitch_half_thickness: f64,
-    involute_pressure: f64,
-) -> f64 {
-    if radius < base_radius {
-        let t = (radius - root_radius) / (base_radius - root_radius);
-        return root_half_width + t * (base_half_width - root_half_width);
-    }
-    let alpha = (base_radius / radius).acos();
-    radius * (pitch_half_thickness + involute_pressure - (alpha.tan() - alpha))
-}
-
-fn polar_point(radius: f64, angle: f64) -> [f64; 2] {
-    [radius * angle.cos(), radius * angle.sin()]
-}
 
 impl DialogGuest for Plugin {
     fn update_fields(entry: String, values: String) -> Result<String, PluginError> {
-        let (entry, fixed_value) =
+        let route =
             route_entry(&entry).ok_or_else(|| invalid("entry", format!("no entry `{entry}`")))?;
+        let entry = route.operation.key();
         let mut values: Value = serde_json::from_str(&values).map_err(|e| invalid("values", e))?;
-        if let Some(value) = fixed_value {
-            let field = if entry == "part" { "family" } else { "type" };
+        if let Some(fixed_value) = route.fixed_value {
+            let (field, value) = fixed_value.field_value();
             values[field] = Value::String(value.to_owned());
         }
         let swap_mount_dimensions = entry == "part"
@@ -1580,7 +1604,7 @@ impl DialogGuest for Plugin {
         )?;
         let metadata = metadata.get("metadata").unwrap_or(&Value::Null);
         let mut values = values;
-        let initial = fixed_value.is_none() && initial_dialog_values(entry, &values);
+        let initial = route.fixed_value.is_none() && initial_dialog_values(entry, &values);
         if initial {
             if let (Some(last_key), Some(field)) = (last_settings_key(entry), selector_field(entry))
             {
@@ -1621,193 +1645,6 @@ impl DialogGuest for Plugin {
     }
 }
 
-fn selector_field(entry: &str) -> Option<&'static str> {
-    match entry {
-        "part" => Some("family"),
-        "attach" => Some("type"),
-        "motors" => Some("motor"),
-        "cover" => Some("cover_type"),
-        _ => None,
-    }
-}
-
-fn settings_key(entry: &str, params: &Value) -> Option<String> {
-    let kind = setting_kind(entry, params)?;
-    Some(format!("{REMEMBER_KEY_PREFIX}{entry}.{kind}"))
-}
-
-fn last_settings_key(entry: &str) -> Option<&'static str> {
-    match entry {
-        "part" => Some("io.hackbricks.settings.part.last"),
-        "attach" => Some("io.hackbricks.settings.attach.last"),
-        "motors" => Some("io.hackbricks.settings.motors.last"),
-        "cover" => Some("io.hackbricks.settings.cover.last"),
-        _ => None,
-    }
-}
-
-fn setting_kind(entry: &str, params: &Value) -> Option<String> {
-    match entry {
-        "part" => Some(
-            params
-                .get("family")
-                .and_then(Value::as_str)
-                .unwrap_or("C")
-                .to_string(),
-        ),
-        "attach" => Some(
-            params
-                .get("type")
-                .and_then(Value::as_str)
-                .unwrap_or("screw_easy")
-                .to_string(),
-        ),
-        "gears" => Some("gears".to_string()),
-        "spring" => Some("spring".to_string()),
-        "motors" => Some(
-            params
-                .get("motor")
-                .and_then(Value::as_str)
-                .unwrap_or("sg90-opposite")
-                .to_string(),
-        ),
-        "cover" => Some(
-            params
-                .get("cover_type")
-                .and_then(Value::as_str)
-                .unwrap_or("CPC")
-                .to_string(),
-        ),
-        _ => None,
-    }
-}
-
-fn initial_dialog_values(entry: &str, params: &Value) -> bool {
-    match entry {
-        "part" => {
-            params.get("family").and_then(Value::as_str) == Some("C")
-                && params.get("length").and_then(Value::as_i64) == Some(2)
-                && params.get("width").and_then(Value::as_i64) == Some(2)
-                && params.get("height").and_then(Value::as_i64) == Some(1)
-                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
-        }
-        "attach" => {
-            params.get("type").and_then(Value::as_str) == Some("screw_easy")
-                && params.get("length").and_then(Value::as_i64) == Some(3)
-                && params
-                    .get("smooth_length")
-                    .and_then(Value::as_f64)
-                    .unwrap_or(0.0)
-                    == 0.0
-                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
-        }
-        "gears" => {
-            params.get("teeth_a").and_then(Value::as_str) == Some("16")
-                && params.get("paired").and_then(Value::as_bool) == Some(false)
-                && params.get("teeth_b").and_then(Value::as_str) == Some("16")
-                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
-        }
-        "spring" => {
-            params.get("before").and_then(Value::as_i64) == Some(2)
-                && params.get("spring_length").and_then(Value::as_i64) == Some(3)
-                && params.get("after").and_then(Value::as_i64) == Some(2)
-                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
-        }
-        "motors" => {
-            params.get("motor").and_then(Value::as_str) == Some("sg90-opposite")
-                && params.get("brick_pattern").and_then(Value::as_str) == Some("around")
-                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
-        }
-        "cover" => {
-            params.get("cover_type").and_then(Value::as_str) == Some("CPC")
-                && params.get("length").and_then(Value::as_i64) == Some(5)
-                && params.get("width").and_then(Value::as_i64) == Some(4)
-                && params.get("height").and_then(Value::as_i64) == Some(3)
-                && params.get("wall_thickness").and_then(Value::as_f64) == Some(1.0)
-                && params.get("place_beside").and_then(Value::as_bool) == Some(true)
-        }
-        _ => false,
-    }
-}
-
-fn remembered_params(entry: &str, params: &Value) -> Value {
-    let fields: &[&str] = match entry {
-        "part" => match params.get("family").and_then(Value::as_str).unwrap_or("C") {
-            "C" | "L" => &["length", "width", "height", "place_beside"],
-            "LF" => &["length", "width", "place_beside"],
-            "S" | "U" => &["length", "width", "depth", "height", "place_beside"],
-            "T" => &["length", "place_beside"],
-            "TC" => &["length", "width", "place_beside"],
-            "M" => &[
-                "board_length",
-                "board_width",
-                "show_board",
-                "opposite_mount",
-                "place_beside",
-            ],
-            _ => &[],
-        },
-        "attach" => match params
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or("screw_easy")
-        {
-            "nut_easy" | "nut_hex" => &["height", "strong", "place_beside"],
-            "locker" => &["length", "strong", "place_beside"],
-            "screw_easy" | "screw_slot" => &["length", "smooth_length", "place_beside"],
-            "clip_a" => &["length", "easy", "length_compensation", "place_beside"],
-            "clip" | "clip_m4" => &["length", "length_compensation", "place_beside"],
-            _ => &["length", "place_beside"],
-        },
-        "gears" => &["teeth_a", "paired", "teeth_b", "place_beside"],
-        "spring" => &["before", "spring_length", "after", "place_beside"],
-        "motors" => match params
-            .get("motor")
-            .and_then(Value::as_str)
-            .unwrap_or("sg90-opposite")
-        {
-            "sg90-shaft" => &["place_beside"],
-            _ => &["brick_pattern", "place_beside"],
-        },
-        "cover" => &[
-            "length",
-            "width",
-            "height",
-            "wall_thickness",
-            "place_beside",
-        ],
-        _ => &[],
-    };
-    let mut result = serde_json::Map::new();
-    for field in fields {
-        if let Some(value) = params.get(*field) {
-            result.insert((*field).to_string(), value.clone());
-        }
-    }
-    Value::Object(result)
-}
-
-fn save_remembered(entry: &str, params: &Value) -> Result<(), PluginError> {
-    let Some(key) = settings_key(entry, params) else {
-        return Ok(());
-    };
-    run(
-        "document.metadata.set",
-        json!({"key": key, "value": remembered_params(entry, params)}),
-    )?;
-    if let Some(last_key) = last_settings_key(entry) {
-        let field = selector_field(entry).expect("entries with last settings have a selector");
-        run(
-            "document.metadata.set",
-            json!({
-                "key": last_key,
-                "value": {field: setting_kind(entry, params).unwrap_or_default()}
-            }),
-        )?;
-    }
-    Ok(())
-}
-
 /// The `part` entry: a HackBrick part from its `family`.
 fn make_part(params: &Value) -> Result<String, PluginError> {
     let place = flag(params, "place_beside", true)?;
@@ -1821,24 +1658,12 @@ fn make_part(params: &Value) -> Result<String, PluginError> {
             let l = count(params, "length", 2)?;
             let w = count(params, "width", 2)?;
             let h = count(params, "height", 1)?;
-            make_cells(
-                "C",
-                cube_cells(l, w, h),
-                format!("{l}x{w}x{h}"),
-                vec![l, w, h],
-                place,
-            )
+            make_cells("C", cube_cells(l, w, h), vec![l, w, h], place)
         }
         "LF" => {
             let l = count(params, "length", 2)?;
             let w = count(params, "width", 2)?;
-            make_cells(
-                "LF",
-                lf_cells(l, w),
-                format!("{l}x{w}"),
-                vec![l, w, 1],
-                place,
-            )
+            make_cells("LF", lf_cells(l, w), vec![l, w, 1], place)
         }
         "L" => {
             let l = count(params, "length", 2)?;
@@ -1888,8 +1713,11 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
     let y_shift = y_shift.round();
 
     let preview = is_preview()?;
-    let dims = format!("{}x{}", millimetres(board_length), millimetres(board_width));
-    let body = unique_body_name("Brick mount", &dims)?;
+    let body = unique_body_name(BodyName::BoardMount {
+        board_length_mm: board_length,
+        board_width_mm: board_width,
+        opposite: false,
+    })?;
 
     build_mount_support(&body, holes, row_len, x_shift, y_shift, preview)?;
     let centre_x = (-y_shift - MOUNT_CORNER + BRICK_SIZE) / 2.0;
@@ -1909,7 +1737,11 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
     let mut opposite_body = None;
 
     if opposite_mount {
-        let opposite_name = unique_body_name("Brick mount opposite", &dims)?;
+        let opposite_name = unique_body_name(BodyName::BoardMount {
+            board_length_mm: board_length,
+            board_width_mm: board_width,
+            opposite: true,
+        })?;
         build_mount_support(&opposite_name, holes, row_len, x_shift, y_shift, preview)?;
 
         run(
@@ -1933,7 +1765,10 @@ fn make_mount(params: &Value) -> Result<String, PluginError> {
     }
 
     let board_body = if show_board {
-        let board_name = unique_body_name("Electronics board", &dims)?;
+        let board_name = unique_body_name(BodyName::ElectronicsBoard {
+            board_length_mm: board_length,
+            board_width_mm: board_width,
+        })?;
         // Keep the board in the same slot whether or not its opposite support is present. With
         // only one support, the board extends outward from its clamp rather than over the brick row.
         let board_center_x = row_center_x - row_spacing / 2.0;
@@ -2364,83 +2199,14 @@ fn pattern(body: &str, steps: &[Repeat]) -> Result<(), PluginError> {
 // hole points up. The shapes follow the reference pictures: a foot on the floor, walls up in Z.
 
 /// C: a full grid, length along Y, width along X, height along Z (height counts layers).
-fn cube_cells(length: u32, width: u32, height: u32) -> Vec<(i64, i64, i64)> {
-    let mut cells = Vec::new();
-    for z in 0..height as i64 {
-        for x in 0..width as i64 {
-            for y in 0..length as i64 {
-                cells.push((x, y, z));
-            }
-        }
-    }
-    cells
-}
 
 /// LF: a flat L in the XY plane. A foot of `length` bricks along Y, then a branch of `width`
 /// bricks along X from its end.
-fn lf_cells(length: u32, width: u32) -> Vec<(i64, i64, i64)> {
-    let mut cells = Vec::new();
-    for y in 0..length as i64 {
-        cells.push((0, y, 0));
-    }
-    for x in 1..width as i64 {
-        cells.push((x, length as i64 - 1, 0));
-    }
-    cells
-}
 
 /// The smallest and largest cell index on each axis.
-struct Bounds {
-    min: [i64; 3],
-    max: [i64; 3],
-}
-
-impl Bounds {
-    fn of(cells: &[(i64, i64, i64)]) -> Self {
-        let mut min = [i64::MAX; 3];
-        let mut max = [i64::MIN; 3];
-        for &(x, y, z) in cells {
-            min[0] = min[0].min(x);
-            min[1] = min[1].min(y);
-            min[2] = min[2].min(z);
-            max[0] = max[0].max(x);
-            max[1] = max[1].max(y);
-            max[2] = max[2].max(z);
-        }
-        Self { min, max }
-    }
-
-    /// The part's centre in mm.
-    fn centre(&self) -> [f64; 3] {
-        [
-            (self.min[0] + self.max[0]) as f64 / 2.0 * BRICK_SIZE,
-            (self.min[1] + self.max[1]) as f64 / 2.0 * BRICK_SIZE,
-            (self.min[2] + self.max[2]) as f64 / 2.0 * BRICK_HEIGHT,
-        ]
-    }
-}
 
 /// The cells grouped by layer (Z), identical consecutive layers merged into one group that is
 /// repeated up Z. Each group is `(z of its first layer, number of layers, plan)`.
-fn group_layers(cells: &[(i64, i64, i64)]) -> Vec<(i64, u32, Vec<(i64, i64)>)> {
-    use std::collections::BTreeMap;
-
-    let mut by_z: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
-    for &(x, y, z) in cells {
-        by_z.entry(z).or_default().push((x, y));
-    }
-
-    let mut groups: Vec<(i64, u32, Vec<(i64, i64)>)> = Vec::new();
-    for (z, mut plan) in by_z {
-        plan.sort_unstable();
-        plan.dedup();
-        match groups.last_mut() {
-            Some((_, count, last)) if *last == plan => *count += 1,
-            _ => groups.push((z, 1, plan)),
-        }
-    }
-    groups
-}
 
 /// Builds C and LF, whose cells are all standard bricks: each layer is split into rectangles,
 /// each rectangle is one brick repeated across X and Y, identical layers are repeated up Z, and
@@ -2449,7 +2215,6 @@ fn group_layers(cells: &[(i64, i64, i64)]) -> Vec<(i64, u32, Vec<(i64, i64)>)> {
 fn make_cells(
     family: &str,
     mut cells: Vec<(i64, i64, i64)>,
-    dims: String,
     size: Vec<u32>,
     place: bool,
 ) -> Result<String, PluginError> {
@@ -2458,7 +2223,15 @@ fn make_cells(
     if cells.is_empty() {
         return Err(invalid("size", "the part has no bricks"));
     }
-    let body = unique_body_name(family, &dims)?;
+    let name_dimensions = if family == "LF" {
+        size[..size.len() - 1].to_vec()
+    } else {
+        size.clone()
+    };
+    let body = unique_body_name(BodyName::Brick {
+        family: BrickFamily::from_key(family),
+        dimensions: name_dimensions,
+    })?;
     let preview = is_preview()?;
     let centre = Bounds::of(&cells).centre();
     let bricks = cells.len() as u32;
@@ -2536,60 +2309,8 @@ fn build_layer(
 
 /// The cells of a layer split into rectangles of contiguous cells: a run on a row, extended down
 /// while the next row has exactly the same run. A full plate is one rectangle; an L is two.
-fn rectangles(plan: &[(i64, i64)]) -> Vec<(i64, i64, i64, i64)> {
-    use std::collections::BTreeMap;
-
-    let mut rows: BTreeMap<i64, Vec<i64>> = BTreeMap::new();
-    for &(x, y) in plan {
-        rows.entry(y).or_default().push(x);
-    }
-
-    // (x, y, width, height) in cells; `previous` keeps the last row's runs and their rectangle.
-    let mut rectangles: Vec<(i64, i64, i64, i64)> = Vec::new();
-    let mut previous: BTreeMap<(i64, i64), usize> = BTreeMap::new();
-    for (y, mut xs) in rows {
-        xs.sort_unstable();
-        xs.dedup();
-
-        let mut current = BTreeMap::new();
-        for (start, len) in runs(&xs) {
-            let index = match previous.get(&(start, len)) {
-                Some(&index) => {
-                    rectangles[index].3 += 1;
-                    index
-                }
-                None => {
-                    rectangles.push((start, y, len, 1));
-                    rectangles.len() - 1
-                }
-            };
-            current.insert((start, len), index);
-        }
-        previous = current;
-    }
-    rectangles
-}
 
 /// The maximal runs of consecutive values: `[0, 1, 2, 5]` gives `[(0, 3), (5, 1)]`.
-fn runs(xs: &[i64]) -> Vec<(i64, i64)> {
-    let mut runs = Vec::new();
-    let Some((&first, rest)) = xs.split_first() else {
-        return runs;
-    };
-    let mut start = first;
-    let mut len = 1i64;
-    for &x in rest {
-        if x == start + len {
-            len += 1;
-        } else {
-            runs.push((start, len));
-            start = x;
-            len = 1;
-        }
-    }
-    runs.push((start, len));
-    runs
-}
 
 // --- Vertical parts -----------------------------------------------------------------------
 
@@ -2611,12 +2332,10 @@ fn make_vertical(
     size: Vec<u32>,
     place: bool,
 ) -> Result<String, PluginError> {
-    let dims = size
-        .iter()
-        .map(u32::to_string)
-        .collect::<Vec<_>>()
-        .join("x");
-    let body = unique_body_name(family, &dims)?;
+    let body = unique_body_name(BodyName::Brick {
+        family: BrickFamily::from_key(family),
+        dimensions: size.clone(),
+    })?;
     let preview = is_preview()?;
 
     let l = length as f64;
@@ -2782,8 +2501,10 @@ fn twist_arm(
 
 /// Builds T (Twist): one straight arm of `length` bricks along Y, centred on the origin.
 fn make_twist(family: &str, length: u32, place: bool) -> Result<String, PluginError> {
-    let dims = length.to_string();
-    let body = unique_body_name(family, &dims)?;
+    let body = unique_body_name(BodyName::Brick {
+        family: BrickFamily::from_key(family),
+        dimensions: vec![length],
+    })?;
     let preview = is_preview()?;
     let cy = (length as f64 - 1.0) * BRICK_SIZE / 2.0;
     twist_arm(&body, length, 0.0, -cy, Arm::AlongY, preview)?;
@@ -2800,8 +2521,10 @@ fn make_twist_corner(
     width: u32,
     place: bool,
 ) -> Result<String, PluginError> {
-    let dims = format!("{length}x{width}");
-    let body = unique_body_name(family, &dims)?;
+    let body = unique_body_name(BodyName::Brick {
+        family: BrickFamily::from_key(family),
+        dimensions: vec![length, width],
+    })?;
     let preview = is_preview()?;
 
     // The shared corner (slot 0 of both arms) sits so the whole L is centred on the origin.
@@ -2860,7 +2583,6 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
         "clip_a" => make_clip_piece(
             count_range(params, "length", 3, 2, 8)?,
             &CLIP_A,
-            "Clip A",
             "clip_a",
             false,
             flag(params, "easy", true)?,
@@ -2870,7 +2592,6 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
         "clip" => make_clip_piece(
             count_range(params, "length", 3, 2, 8)?,
             &CLIP_X,
-            "Clip",
             "clip",
             false,
             false,
@@ -2884,7 +2605,6 @@ fn make_attach(params: &Value) -> Result<String, PluginError> {
         "clip_m4" => make_clip_piece(
             count_range(params, "length", 3, 2, 8)?,
             &CLIP_A,
-            "Clip M4",
             "clip_m4",
             true,
             false,
@@ -2908,17 +2628,16 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
                 EASY_HEAD_HEIGHT
             };
             let total = head_height + rod_len;
-            let family = if kind == "screw_slot" {
-                "Screw slot"
+            let style = if kind == "screw_slot" {
+                ScrewStyle::Slot
             } else {
-                "Screw easy"
+                ScrewStyle::Easy
             };
-            let dimensions = if smooth_length > 0.0 {
-                format!("{length} s{}", millimetres(smooth_length))
-            } else {
-                length.to_string()
-            };
-            let body = unique_body_name(family, &dimensions)?;
+            let body = unique_body_name(BodyName::Screw {
+                style,
+                length,
+                smooth_mm: (smooth_length > 0.0).then_some(smooth_length),
+            })?;
             let head = format!("{body}__preview_head");
             let rod_base_z = -total / 2.0 + head_height;
             run(
@@ -2970,15 +2689,16 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
             let strong = flag(params, "strong", false)?;
             let height = count_range(params, "height", 1, 1, 10)?;
             let tall = NUT_HEIGHT * height as f64;
-            let base = if kind == "nut_hex" { "hex" } else { "easy" };
-            let mut dims = base.to_string();
-            if strong {
-                dims.push_str(" strong");
-            }
-            if height > 1 {
-                dims.push_str(&format!(" h{height}"));
-            }
-            let body = unique_body_name("Nut", &dims)?;
+            let style = if kind == "nut_hex" {
+                NutStyle::Hex
+            } else {
+                NutStyle::Easy
+            };
+            let body = unique_body_name(BodyName::Nut {
+                style,
+                height,
+                strong,
+            })?;
             if kind == "nut_hex" {
                 run(
                     "solid.box",
@@ -3023,10 +2743,10 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
             } else {
                 0.0
             };
-            let (spec, family) = match kind {
-                "clip" => (&CLIP_X, "Clip"),
-                "clip_m4" => (&CLIP_A, "Clip M4"),
-                _ => (&CLIP_A, "Clip A"),
+            let (spec, style) = match kind {
+                "clip" => (&CLIP_X, ClipStyle::Standard),
+                "clip_m4" => (&CLIP_A, ClipStyle::M4),
+                _ => (&CLIP_A, ClipStyle::A),
             };
             let spec = if easy {
                 ClipSpec {
@@ -3037,7 +2757,7 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
             } else {
                 *spec
             };
-            let body = unique_body_name(family, &length.to_string())?;
+            let body = unique_body_name(BodyName::Clip { style, length })?;
             let clip_length = 4.0 * length as f64 + compensation;
             let max_radius = CLIP_R1.max(CLIP_R2).max(CLIP_R3).max(spec.right_radius);
             run(
@@ -3096,12 +2816,7 @@ fn make_attach_preview(params: &Value, kind: &str, place: bool) -> Result<String
             let length = count_range(params, "length", 3, 2, 8)?;
             let strong = flag(params, "strong", false)?;
             let height = 4.0 * length as f64 - 1.8;
-            let dims = if strong {
-                format!("{length} strong")
-            } else {
-                length.to_string()
-            };
-            let body = unique_body_name("Locker", &dims)?;
+            let body = unique_body_name(BodyName::Locker { length, strong })?;
             run(
                 "solid.cylinder",
                 json!({
@@ -3156,12 +2871,7 @@ fn make_locker(length: u32, strong: bool, place: bool) -> Result<String, PluginE
     } else {
         (LOCKER_HALF_BOTTOM, LOCKER_HALF_TOP)
     };
-    let dims = if strong {
-        format!("{length} strong")
-    } else {
-        length.to_string()
-    };
-    let body = unique_body_name("Locker", &dims)?;
+    let body = unique_body_name(BodyName::Locker { length, strong })?;
 
     run(
         "solid.cylinder",
@@ -3256,7 +2966,6 @@ fn cut_locker_profile(
 fn make_clip_piece(
     length: u32,
     spec: &ClipSpec,
-    family: &str,
     kind: &str,
     m4: bool,
     easy: bool,
@@ -3269,7 +2978,12 @@ fn make_clip_piece(
         0.0
     };
     let h = 4.0 * length as f64 + length_extra;
-    let body = unique_body_name(family, &length.to_string())?;
+    let style = match kind {
+        "clip" => ClipStyle::Standard,
+        "clip_m4" => ClipStyle::M4,
+        _ => ClipStyle::A,
+    };
+    let body = unique_body_name(BodyName::Clip { style, length })?;
 
     // Three coaxial frusta along +X, joined into one body.
     let mid = format!("{body}__mid");
@@ -3470,17 +3184,16 @@ fn make_screw_part(
     place: bool,
 ) -> Result<String, PluginError> {
     let rod_len = SCREW_END * length as f64 - SCREW_HEAD_CONE;
-    let (family, head_height) = if kind == "screw_slot" {
-        ("Screw slot", SLOT_HEAD_HEIGHT)
+    let (style, head_height) = if kind == "screw_slot" {
+        (ScrewStyle::Slot, SLOT_HEAD_HEIGHT)
     } else {
-        ("Screw easy", EASY_HEAD_HEIGHT)
+        (ScrewStyle::Easy, EASY_HEAD_HEIGHT)
     };
-    let dimensions = if smooth_length > 0.0 {
-        format!("{length} s{}", millimetres(smooth_length))
-    } else {
-        length.to_string()
-    };
-    let body = unique_body_name(family, &dimensions)?;
+    let body = unique_body_name(BodyName::Screw {
+        style,
+        length,
+        smooth_mm: (smooth_length > 0.0).then_some(smooth_length),
+    })?;
 
     // Start the thread against the head or smooth shank, with a small overlap so the join has no
     // visible unthreaded neck. Keep the plain lead-in only at the free end.
@@ -3600,15 +3313,16 @@ fn make_screw_part(
 /// Builds a hex nut or easy-head knob, `height` steps of 4 mm (4 to 40 mm), centred on the
 /// origin with a threaded hole. Placed in its own component.
 fn make_nut(kind: &str, strong: bool, height: u32, place: bool) -> Result<String, PluginError> {
-    let base = if kind == "nut_hex" { "hex" } else { "easy" };
-    let mut dims = base.to_string();
-    if strong {
-        dims.push_str(" strong");
-    }
-    if height > 1 {
-        dims.push_str(&format!(" h{height}"));
-    }
-    let body = unique_body_name("Nut", &dims)?;
+    let style = if kind == "nut_hex" {
+        NutStyle::Hex
+    } else {
+        NutStyle::Easy
+    };
+    let body = unique_body_name(BodyName::Nut {
+        style,
+        height,
+        strong,
+    })?;
     let tall = NUT_HEIGHT * height as f64;
 
     if kind == "nut_hex" {
@@ -3881,179 +3595,19 @@ fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginErro
     Ok(())
 }
 
-#[derive(Clone, Copy)]
-struct Settle {
-    place: bool,
-    align_y: bool,
-    ground_z: bool,
-}
-
 /// Puts the finished body in its own component, so parts can be jointed to one another. With
 /// `place` set the body is first moved clear of the other bodies along `axis`; with `align_y` set
 /// its front edge (`min_y`) is aligned to Y=0; with `ground_z` set it is lifted so its lowest point
 /// rests on Z=0. The horizontal offset it moved by is returned (`[0, 0]` when it stayed).
-fn into_component(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
-    let offset = if opts.place || opts.align_y || opts.ground_z {
-        settle(body, opts)?
-    } else {
-        [0.0, 0.0]
-    };
-    component_from_bodies(&[body])?;
-    Ok(offset)
-}
 
 /// Aligns the new body on Y=0 (`align_y`) and/or Z=0 (`ground_z`), then (when `place` is set)
 /// moves it in 8 mm steps along +X until its bounding box overlaps no other body.
 /// Boxes that only touch are clear. Refuses when 512 mm is still not enough. Returns the
 /// horizontal offset.
-fn settle(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
-    settle_bodies(&[body.to_string()], opts)
-}
-
-fn settle_bodies(bodies_to_place: &[String], opts: Settle) -> Result<[f64; 2], PluginError> {
-    let document = reply(
-        "document.inspect",
-        json!({"bodies": true, "measure": true, "timeline": false}),
-    )?;
-    let Some(bodies) = document.get("bodies").and_then(Value::as_array) else {
-        return Err(invalid(
-            "placement",
-            "document inspection is missing the bodies list",
-        ));
-    };
-    let mut mine: Option<[f64; 6]> = None;
-    let mut others: Vec<[f64; 6]> = Vec::new();
-    let mut found_ours = Vec::new();
-    let is_ours = |name: &str| bodies_to_place.iter().any(|body| body == name);
-    for entry in bodies {
-        let name = entry
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        let ours = is_ours(name);
-        let Some(bounds) = bounding_box(entry) else {
-            if ours {
-                return Err(invalid(
-                    "placement",
-                    format!("body `{name}` is missing its bounding box"),
-                ));
-            }
-            if opts.place {
-                return Err(invalid(
-                    "placement",
-                    format!("existing body `{name}` is missing its bounding box"),
-                ));
-            }
-            continue;
-        };
-        if ours {
-            found_ours.push(name.to_string());
-            mine = Some(match mine {
-                Some(current) => [
-                    current[0].min(bounds[0]),
-                    current[1].max(bounds[1]),
-                    current[2].min(bounds[2]),
-                    current[3].max(bounds[3]),
-                    current[4].min(bounds[4]),
-                    current[5].max(bounds[5]),
-                ],
-                None => bounds,
-            });
-        } else {
-            others.push(bounds);
-        }
-    }
-    if let Some(missing) = bodies_to_place
-        .iter()
-        .find(|body| !found_ours.iter().any(|found| found == *body))
-    {
-        return Err(invalid(
-            "placement",
-            format!("generated body `{missing}` was not found in document inspection"),
-        ));
-    }
-    let Some(mine) = mine else {
-        return Err(invalid(
-            "placement",
-            "could not measure the generated bodies",
-        ));
-    };
-
-    // Align min_y to Y=0 and/or min_z to Z=0.
-    let base_dy = if opts.align_y { -mine[2] } else { 0.0 };
-    let dz = if opts.ground_z { -mine[4] } else { 0.0 };
-    let base = [
-        mine[0],
-        mine[1],
-        mine[2] + base_dy,
-        mine[3] + base_dy,
-        mine[4] + dz,
-        mine[5] + dz,
-    ];
-
-    // Find the first free spot along +X, using the body where it will stand.
-    let mut dx = 0.0;
-    let dy = base_dy;
-    if opts.place && !others.is_empty() {
-        const STEP: f64 = 8.0;
-        const MAX_STEPS: u32 = 64;
-        let mut found = false;
-        for step in 0..=MAX_STEPS {
-            let candidate = STEP * step as f64;
-            let shifted = [
-                base[0] + candidate,
-                base[1] + candidate,
-                base[2],
-                base[3],
-                base[4],
-                base[5],
-            ];
-            if !others.iter().any(|other| boxes_overlap(&shifted, other)) {
-                dx += candidate;
-                found = true;
-                break;
-            }
-        }
-        if !found {
-            return Err(invalid(
-                "place_beside",
-                format!(
-                    "no free spot within {} mm along +X; turn off Place beside",
-                    STEP * MAX_STEPS as f64
-                ),
-            ));
-        }
-    }
-
-    if dx != 0.0 || dy != 0.0 || dz != 0.0 {
-        run(
-            "solid.move",
-            json!({"bodies": bodies_to_place, "translate": [dx, dy, dz]}),
-        )?;
-    }
-    Ok([dx, dy])
-}
 
 /// A body's bounding box as `[min_x, max_x, min_y, max_y, min_z, max_z]`.
-fn bounding_box(entry: &Value) -> Option<[f64; 6]> {
-    let bbox = entry.get("bbox")?;
-    let min = bbox.get("min")?.as_array()?;
-    let max = bbox.get("max")?.as_array()?;
-    let at = |list: &Vec<Value>, index: usize| list.get(index)?.as_f64();
-    Some([
-        at(min, 0)?,
-        at(max, 0)?,
-        at(min, 1)?,
-        at(max, 1)?,
-        at(min, 2)?,
-        at(max, 2)?,
-    ])
-}
 
 /// Whether two boxes overlap; boxes that only touch are not overlapping.
-fn boxes_overlap(a: &[f64; 6], b: &[f64; 6]) -> bool {
-    a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2] && a[4] < b[5] && a[5] > b[4]
-}
 
 /// The hourglass hole through the brick centred at `b`, along `axis`.
 fn hole(body: &str, b: [f64; 3], axis: [f64; 3]) -> Result<(), PluginError> {
@@ -4111,157 +3665,12 @@ fn chamfer(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
 
 /// Reads the active design's body names and returns an unused canonical `hb-...` name, then
 /// `<name>a`, `<name>b` … when that name is already taken.
-fn unique_body_name(family: &str, dims: &str) -> Result<String, PluginError> {
-    let document = reply(
-        "document.inspect",
-        json!({
-            "bodies": "names",
-            "measure": false,
-            "timeline": false,
-            "sketches": false,
-        }),
-    )?;
-    let used: Vec<&str> = document
-        .get("bodies")
-        .and_then(Value::as_array)
-        .map(|names| names.iter().filter_map(Value::as_str).collect())
-        .unwrap_or_default();
-
-    let base = canonical_body_name(family, dims);
-    if !used.contains(&base.as_str()) {
-        return Ok(base);
-    }
-    let mut index = 0u32;
-    loop {
-        let name = format!("{base}{}", suffix(index));
-        if !used.contains(&name.as_str()) {
-            return Ok(name);
-        }
-        index += 1;
-    }
-}
 
 /// Formats every generated body name using the public `hb-...` naming convention.
-fn canonical_body_name(family: &str, dims: &str) -> String {
-    match family {
-        "C" | "LF" | "L" | "T" | "TC" | "S" | "U" => {
-            format!("hb-brick-{}-{dims}", family.to_ascii_lowercase())
-        }
-        "Brick mount" => format!("hb-mount-board-{dims}"),
-        "Brick mount opposite" => format!("hb-mount-board-opposite-{dims}"),
-        "Electronics board" => format!("hb-board-electronics-{dims}"),
-        "Screw easy" | "Screw slot" => {
-            let kind = if family == "Screw easy" {
-                "easy"
-            } else {
-                "slot"
-            };
-            let mut fields = dims.split_whitespace();
-            let length = fields.next().unwrap_or_default();
-            let smooth = fields
-                .next()
-                .map(|value| format!("-s{}", value.trim_start_matches('s')))
-                .unwrap_or_default();
-            format!("hb-screw-{kind}-l{length}{smooth}")
-        }
-        "Nut" => {
-            let mut fields = dims.split_whitespace();
-            let kind = fields.next().unwrap_or_default();
-            let mut height = "1";
-            let mut strong = false;
-            for field in fields {
-                if field == "strong" {
-                    strong = true;
-                } else if let Some(value) = field.strip_prefix('h') {
-                    height = value;
-                }
-            }
-            format!(
-                "hb-nut-{kind}-h{height}{}",
-                if strong { "-strong" } else { "" }
-            )
-        }
-        "Clip A" => format!("hb-clip-a-l{dims}"),
-        "Clip" => format!("hb-clip-standard-l{dims}"),
-        "Clip M4" => format!("hb-clip-m4-l{dims}"),
-        "Locker" => {
-            let mut fields = dims.split_whitespace();
-            let length = fields.next().unwrap_or_default();
-            let strong = fields.any(|field| field == "strong");
-            format!("hb-locker-l{length}{}", if strong { "-strong" } else { "" })
-        }
-        "Gear" => {
-            if let Some((first, second)) = dims.split_once('-') {
-                format!("hb-gear-pair-{first}t-{second}t")
-            } else {
-                format!("hb-gear-{dims}t")
-            }
-        }
-        "Spring" => format!("hb-spring-{}", dims.replace('-', "x")),
-        "Wheel" => format!("hb-wheel-d{dims}"),
-        "Motors SG90" => format!("hb-motor-sg90-{dims}"),
-        "Motors SG90 opposite shaft" => format!("hb-motor-sg90-opposite-shaft-{dims}"),
-        "Motors SG90 shaft" => format!("hb-motor-sg90-shaft-{}", dims.replace(' ', "-")),
-        "Motors SG90 side shaft" => format!("hb-motor-sg90-side-shaft-{}", dims.replace(' ', "-")),
-        "Cover" => {
-            let (kind, remainder) = dims.split_once('-').unwrap_or((dims, ""));
-            let (dimensions, thickness) = remainder.rsplit_once('-').unwrap_or((remainder, ""));
-            format!(
-                "hb-cover-{}-{}-t{}",
-                kind.to_ascii_lowercase(),
-                dimensions,
-                thickness
-            )
-        }
-        _ => format!(
-            "hb-{}-{}",
-            family.to_ascii_lowercase().replace(' ', "-"),
-            dims.to_ascii_lowercase().replace(' ', "-")
-        ),
-    }
-}
 
 /// Returns an unused timeline feature name, including sketches left behind by repeated previews.
-fn unique_feature_name(base: &str) -> Result<String, PluginError> {
-    let document = reply(
-        "document.inspect",
-        json!({
-            "bodies": false,
-            "measure": false,
-            "timeline": "summary",
-        }),
-    )?;
-    let used: Vec<&str> = document
-        .get("timeline")
-        .and_then(Value::as_array)
-        .map(|features| {
-            features
-                .iter()
-                .filter_map(|feature| feature.get("name").and_then(Value::as_str))
-                .collect()
-        })
-        .unwrap_or_default();
-    if !used.contains(&base) {
-        return Ok(base.to_owned());
-    }
-    let mut index = 0u32;
-    loop {
-        let name = format!("{base}{}", suffix(index));
-        if !used.contains(&name.as_str()) {
-            return Ok(name);
-        }
-        index += 1;
-    }
-}
 
 /// `a`, `b`, …, `z`, then `27`, `28`, … so the suffix never overflows and stays readable.
-fn suffix(index: u32) -> String {
-    if index < 26 {
-        char::from(b'a' + index as u8).to_string()
-    } else {
-        (index + 1).to_string()
-    }
-}
 
 /// A whole number of bricks from 1 to 30, or the default when the field is left out.
 fn count(params: &Value, field: &str, default: u32) -> Result<u32, PluginError> {
@@ -4345,52 +3754,246 @@ fn millimetres(value: f64) -> String {
 
 #[cfg(test)]
 mod naming_tests {
-    use super::canonical_body_name;
+    use super::{
+        BodyName, BrickFamily, ClipStyle, CoverStyle, MotorStyle, NutStyle, ScrewStyle,
+        canonical_body_name,
+    };
 
     #[test]
     fn generated_names_use_the_hb_hyphenated_convention() {
         let cases = [
-            ("C", "2x2x1", "hb-brick-c-2x2x1"),
-            ("LF", "4x2", "hb-brick-lf-4x2"),
-            ("L", "2x2x1", "hb-brick-l-2x2x1"),
-            ("T", "5", "hb-brick-t-5"),
-            ("TC", "5x3", "hb-brick-tc-5x3"),
-            ("S", "2x2x2x1", "hb-brick-s-2x2x2x1"),
-            ("U", "2x3x4x2", "hb-brick-u-2x3x4x2"),
-            ("Brick mount", "30x27.5", "hb-mount-board-30x27.5"),
             (
-                "Brick mount opposite",
-                "30x27.5",
+                BodyName::Brick {
+                    family: BrickFamily::C,
+                    dimensions: vec![2, 2, 1],
+                },
+                "hb-brick-c-2x2x1",
+            ),
+            (
+                BodyName::Brick {
+                    family: BrickFamily::Lf,
+                    dimensions: vec![4, 2],
+                },
+                "hb-brick-lf-4x2",
+            ),
+            (
+                BodyName::Brick {
+                    family: BrickFamily::L,
+                    dimensions: vec![2, 2, 1],
+                },
+                "hb-brick-l-2x2x1",
+            ),
+            (
+                BodyName::Brick {
+                    family: BrickFamily::T,
+                    dimensions: vec![5],
+                },
+                "hb-brick-t-5",
+            ),
+            (
+                BodyName::Brick {
+                    family: BrickFamily::Tc,
+                    dimensions: vec![5, 3],
+                },
+                "hb-brick-tc-5x3",
+            ),
+            (
+                BodyName::Brick {
+                    family: BrickFamily::S,
+                    dimensions: vec![2, 2, 2, 1],
+                },
+                "hb-brick-s-2x2x2x1",
+            ),
+            (
+                BodyName::Brick {
+                    family: BrickFamily::U,
+                    dimensions: vec![2, 3, 4, 2],
+                },
+                "hb-brick-u-2x3x4x2",
+            ),
+            (
+                BodyName::BoardMount {
+                    board_length_mm: 30.0,
+                    board_width_mm: 27.5,
+                    opposite: false,
+                },
+                "hb-mount-board-30x27.5",
+            ),
+            (
+                BodyName::BoardMount {
+                    board_length_mm: 30.0,
+                    board_width_mm: 27.5,
+                    opposite: true,
+                },
                 "hb-mount-board-opposite-30x27.5",
             ),
             (
-                "Electronics board",
-                "30x27.5",
+                BodyName::ElectronicsBoard {
+                    board_length_mm: 30.0,
+                    board_width_mm: 27.5,
+                },
                 "hb-board-electronics-30x27.5",
             ),
-            ("Screw easy", "3 s8", "hb-screw-easy-l3-s8"),
-            ("Screw slot", "3", "hb-screw-slot-l3"),
-            ("Nut", "easy", "hb-nut-easy-h1"),
-            ("Nut", "hex strong h3", "hb-nut-hex-h3-strong"),
-            ("Clip A", "3", "hb-clip-a-l3"),
-            ("Clip", "3", "hb-clip-standard-l3"),
-            ("Clip M4", "3", "hb-clip-m4-l3"),
-            ("Locker", "3 strong", "hb-locker-l3-strong"),
-            ("Gear", "16", "hb-gear-16t"),
-            ("Gear", "16-32", "hb-gear-pair-16t-32t"),
-            ("Spring", "2-3-2", "hb-spring-2x3x2"),
-            ("Wheel", "32", "hb-wheel-d32"),
-            ("Motors SG90", "3-4-3", "hb-motor-sg90-3-4-3"),
-            ("Motors SG90 shaft", "3-hole", "hb-motor-sg90-shaft-3-hole"),
-            ("Cover", "CPC-5x4x3-1", "hb-cover-cpc-5x4x3-t1"),
-            ("Cover", "CP-5x4-1", "hb-cover-cp-5x4-t1"),
-            ("Cover", "CPV-5x4-1", "hb-cover-cpv-5x4-t1"),
-            ("Cover", "CPW-5x4-1", "hb-cover-cpw-5x4-t1"),
+            (
+                BodyName::Screw {
+                    style: ScrewStyle::Easy,
+                    length: 3,
+                    smooth_mm: Some(8.0),
+                },
+                "hb-screw-easy-l3-s8",
+            ),
+            (
+                BodyName::Screw {
+                    style: ScrewStyle::Slot,
+                    length: 3,
+                    smooth_mm: None,
+                },
+                "hb-screw-slot-l3",
+            ),
+            (
+                BodyName::Nut {
+                    style: NutStyle::Easy,
+                    height: 1,
+                    strong: false,
+                },
+                "hb-nut-easy-h1",
+            ),
+            (
+                BodyName::Nut {
+                    style: NutStyle::Hex,
+                    height: 3,
+                    strong: true,
+                },
+                "hb-nut-hex-h3-strong",
+            ),
+            (
+                BodyName::Clip {
+                    style: ClipStyle::A,
+                    length: 3,
+                },
+                "hb-clip-a-l3",
+            ),
+            (
+                BodyName::Clip {
+                    style: ClipStyle::Standard,
+                    length: 3,
+                },
+                "hb-clip-standard-l3",
+            ),
+            (
+                BodyName::Clip {
+                    style: ClipStyle::M4,
+                    length: 3,
+                },
+                "hb-clip-m4-l3",
+            ),
+            (
+                BodyName::Locker {
+                    length: 3,
+                    strong: true,
+                },
+                "hb-locker-l3-strong",
+            ),
+            (
+                BodyName::Gear {
+                    first: 16,
+                    second: None,
+                },
+                "hb-gear-16t",
+            ),
+            (
+                BodyName::Gear {
+                    first: 16,
+                    second: Some(32),
+                },
+                "hb-gear-pair-16t-32t",
+            ),
+            (
+                BodyName::Spring {
+                    before: 2,
+                    length: 3,
+                    after: 2,
+                },
+                "hb-spring-2x3x2",
+            ),
+            (BodyName::Wheel { diameter: 32 }, "hb-wheel-d32"),
+            (
+                BodyName::Motor(MotorStyle::Opposite),
+                "hb-motor-sg90-opposite-shaft-3-5-3",
+            ),
+            (
+                BodyName::Motor(MotorStyle::SideShaft),
+                "hb-motor-sg90-side-shaft-2-5-2",
+            ),
+            (
+                BodyName::Motor(MotorStyle::ServoShaft),
+                "hb-motor-sg90-shaft-3-hole",
+            ),
+            (
+                BodyName::Cover {
+                    style: CoverStyle::Box,
+                    dimensions: vec![5, 4, 3],
+                    thickness_mm: 1.0,
+                },
+                "hb-cover-cpc-5x4x3-t1",
+            ),
+            (
+                BodyName::Cover {
+                    style: CoverStyle::Plate,
+                    dimensions: vec![5, 4],
+                    thickness_mm: 1.0,
+                },
+                "hb-cover-cp-5x4-t1",
+            ),
+            (
+                BodyName::Cover {
+                    style: CoverStyle::Vertical,
+                    dimensions: vec![5, 4],
+                    thickness_mm: 1.0,
+                },
+                "hb-cover-cpv-5x4-t1",
+            ),
+            (
+                BodyName::Cover {
+                    style: CoverStyle::Wall,
+                    dimensions: vec![5, 4],
+                    thickness_mm: 1.0,
+                },
+                "hb-cover-cpw-5x4-t1",
+            ),
         ];
 
-        for (family, dims, expected) in cases {
-            assert_eq!(canonical_body_name(family, dims), expected);
+        for (name, expected) in cases {
+            assert_eq!(canonical_body_name(&name), expected);
         }
+    }
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::{FixedEntryValue, Operation, route_entry};
+
+    #[test]
+    fn entry_routes_select_their_operation_and_fixed_variant() {
+        let brick = route_entry("brick-lf").unwrap();
+        assert!(matches!(brick.operation, Operation::Part));
+        assert_eq!(
+            brick.fixed_value.map(FixedEntryValue::field_value),
+            Some(("family", "LF"))
+        );
+
+        let clip = route_entry("attach-clip-m4").unwrap();
+        assert!(matches!(clip.operation, Operation::Attach));
+        assert_eq!(
+            clip.fixed_value.map(FixedEntryValue::field_value),
+            Some(("type", "clip_m4"))
+        );
+
+        assert!(matches!(
+            route_entry("gears").unwrap().operation,
+            Operation::Gears
+        ));
+        assert!(route_entry("unknown-entry").is_none());
     }
 }
 
