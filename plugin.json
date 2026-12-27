@@ -2,8 +2,8 @@
   "id": "hackbricks",
   "name": "HackBricks",
   "version": "0.9.9",
-  "description": "Adds HackBricks parts, hardware, SG90 motor support including a shaft brick, gears, springs and covers. Needs SolidCraft 0.60.",
-  "min_host_version": "0.60.0",
+  "description": "Adds HackBricks parts, hardware, SG90 motor support including a shaft brick, gears, springs and covers. Needs SolidCraft 0.64.0.",
+  "min_host_version": "0.64.0",
   "updates": {
     "github": "github-cyprien/hackbricks-plugin"
   },
@@ -15,7 +15,6 @@
     "module": "hackbricks.wasm",
     "commands": [
       "document.inspect",
-      "document.metadata",
       "document.metadata.set",
       "solid.box",
       "solid.wedge",
@@ -25,7 +24,6 @@
       "solid.chamfer",
       "solid.pattern.rectangular",
       "solid.combine",
-      "body.rename",
       "plugin.preview",
       "component.from_bodies",
       "solid.move",
@@ -580,7 +578,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Screw head cone to tip: 4 × length mm.",
               "default": 3,
               "minimum": 2,
               "maximum": 8
@@ -640,7 +638,7 @@
             "strong": {
               "type": "boolean",
               "title": "Reinforced",
-              "description": "Nuts: tighter thread (0.15 mm clearance). Locker: wider (2.0 mm at the bottom, 3.0 mm at the top) with a 1.5 × 1.5 × 0.6 mm notch in the top. Off: 0.25 mm thread clearance or standard locker.",
+              "description": "Uses 0.15 mm thread clearance instead of the standard 0.25 mm.",
               "default": false
             },
             "place_beside": {
@@ -682,7 +680,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Screw head cone to tip: 4 × length mm.",
               "default": 3,
               "minimum": 2,
               "maximum": 8
@@ -742,7 +740,7 @@
             "strong": {
               "type": "boolean",
               "title": "Reinforced",
-              "description": "Nuts: tighter thread (0.15 mm clearance). Locker: wider (2.0 mm at the bottom, 3.0 mm at the top) with a 1.5 × 1.5 × 0.6 mm notch in the top. Off: 0.25 mm thread clearance or standard locker.",
+              "description": "Uses 0.15 mm thread clearance instead of the standard 0.25 mm.",
               "default": false
             },
             "place_beside": {
@@ -784,7 +782,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Clip length: 4 × length mm.",
               "default": 3,
               "minimum": 2,
               "maximum": 8
@@ -827,7 +825,7 @@
         "dialog_hook": true,
         "input_schema": {
           "type": "object",
-          "title": "Clip⁠",
+          "title": "Clip",
           "x-solidcraft-icon": "assets/icons/entries/attach-clip.svg",
           "x-solidcraft-field-order": "declared",
           "properties": {
@@ -840,7 +838,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Clip length: 4 × length mm.",
               "default": 3,
               "minimum": 2,
               "maximum": 8
@@ -890,7 +888,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Locker peg length: 4 × length − 1.8 mm.",
               "default": 3,
               "minimum": 2,
               "maximum": 8
@@ -898,7 +896,7 @@
             "strong": {
               "type": "boolean",
               "title": "Reinforced",
-              "description": "Nuts: tighter thread (0.15 mm clearance). Locker: wider (2.0 mm at the bottom, 3.0 mm at the top) with a 1.5 × 1.5 × 0.6 mm notch in the top. Off: 0.25 mm thread clearance or standard locker.",
+              "description": "Widens the locker peg and adds a notch at its top.",
               "default": false
             },
             "place_beside": {
@@ -940,7 +938,7 @@
             "length": {
               "type": "integer",
               "title": "Length",
-              "description": "Screw: head cone to tip = 4 × length mm · Clip: 4 × length mm · Locker: 4 × length − 1.8 mm (not used for nuts).",
+              "description": "Clip length: 4 × length mm.",
               "default": 3,
               "minimum": 2,
               "maximum": 8

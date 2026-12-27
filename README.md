@@ -18,7 +18,7 @@ hardware directly in your SolidCraft document.
   0.1 mm per length step above 2.
 - **Gears:** Create native module-1 spur gears with 16, 32, 48, or 64 teeth, alone or in a pair.
   Gears are 4 mm thick, with 8 mm-spaced HackBricks mounting holes on single gears. A pair is
-  fused into one body. The native tooth profile is a printable trapezoidal approximation.
+  fused into one body. The native tooth profile is a printable polygonal involute approximation.
 - **Motor parts:** Create the fixed 3-5-3 SG90 inside plate with its U-shaped cradle and pierced rear
   reinforcement. Place three bricks on each side, three at the front, or all around the support
   (five at the front and three on each side). The SG90 servo shaft option creates a three-hole brick with a square
@@ -33,7 +33,21 @@ hardware directly in your SolidCraft document.
 - **Remembered settings:** Reuse the last settings for each part family or hardware type.
 - **Convenient placement:** Place generated parts beside existing bodies or at the origin.
 
-Requires SolidCraft 0.64 or later.
+Requires SolidCraft 0.64.0 or later.
+
+## Development
+
+The build scripts require Rust with the `wasm32-unknown-unknown` target and `wasm-tools`.
+`scripts/build.sh` creates an installable package under `dist/`; use `scripts/build.sh --dev`
+for a faster local build. The Linux update and watch scripts require `jq`; `watch.sh` also uses
+`inotify-tools`. The full SolidCraft CLI check and geometry cases are run in CI.
+
+```sh
+cargo fmt --check
+cargo test
+cargo clippy --all-targets -- -D warnings
+scripts/build.sh --dev
+```
 
 ## Installation
 

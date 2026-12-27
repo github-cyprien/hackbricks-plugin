@@ -227,7 +227,7 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
     let rim_radius = size as f64 / 2.0;
     let tip_radius = rim_radius + 0.6;
     let inner_radius = rim_radius - 2.0;
-    let sketch = format!("{root} profile");
+    let sketch = unique_feature_name(&format!("{root} profile"))?;
     run("sketch.create", json!({"name": sketch, "plane": "XY"}))?;
     run(
         "sketch.line",
@@ -265,26 +265,28 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
         48 => &[8.0, 16.0],
         _ => &[8.0, 16.0, 24.0],
     };
-    let mut hole_positions = vec![(0.0, 0.0)];
-    hole_positions.extend(
-        offsets
-            .iter()
-            .flat_map(|d| [(*d, 0.0), (-*d, 0.0), (0.0, *d), (0.0, -*d)]),
-    );
-    for (x, y) in hole_positions {
-        for (z, radius, top_radius) in [(0.0, 3.4, 2.6), (2.0, 2.6, 3.4)] {
-            run(
-                "solid.cone",
-                json!({
-                    "base": [x, y, z], "axis": "Z", "height": 2.0,
-                    "radius": radius, "top_radius": top_radius,
-                    "operation": "cut", "targets": [root]
-                }),
-            )?;
+    if !preview {
+        let mut hole_positions = vec![(0.0, 0.0)];
+        hole_positions.extend(
+            offsets
+                .iter()
+                .flat_map(|d| [(*d, 0.0), (-*d, 0.0), (0.0, *d), (0.0, -*d)]),
+        );
+        for (x, y) in hole_positions {
+            for (z, radius, top_radius) in [(0.0, 3.4, 2.6), (2.0, 2.6, 3.4)] {
+                run(
+                    "solid.cone",
+                    json!({
+                        "base": [x, y, z], "axis": "Z", "height": 2.0,
+                        "radius": radius, "top_radius": top_radius,
+                        "operation": "cut", "targets": [root]
+                    }),
+                )?;
+            }
         }
     }
     settle_bodies(
-        &[root.clone()],
+        std::slice::from_ref(&root),
         Settle {
             place: flag(params, "place_beside", true)?,
             align_y: false,
@@ -383,7 +385,11 @@ fn make_spring(params: &Value) -> Result<String, PluginError> {
     let span = spring as f64 * BRICK_SIZE;
     let start_y = before as f64 * BRICK_SIZE - centre_y - BRICK_SIZE / 2.0;
     let path_span = span + 2.0 * ANCHOR_DEPTH;
-    let samples = spring as usize * 64 + 24;
+    let samples = if preview {
+        spring as usize * 12 + 8
+    } else {
+        spring as usize * 64 + 24
+    };
     let mut side_a = Vec::with_capacity(samples + 1);
     let mut side_b = Vec::with_capacity(samples + 1);
     for i in 0..=samples {
@@ -889,6 +895,7 @@ fn source_extrusion_distance(feature: &Value) -> Result<f64, PluginError> {
 }
 
 /// Builds the SG90 support from the supplied U-profile and pierced rear reinforcement.
+#[allow(clippy::too_many_arguments)] // The arguments describe one fixed support layout.
 fn build_sg90_motor_body(
     body: &str,
     grid_x: f64,
@@ -1443,7 +1450,7 @@ fn build_gear_body(
     preview: bool,
 ) -> Result<(), PluginError> {
     const THICKNESS: f64 = 4.0;
-    let sketch = format!("{body} profile");
+    let sketch = unique_feature_name(&format!("{body} profile"))?;
     run("sketch.create", json!({"name": sketch, "plane": "XY"}))?;
     let points = involute_gear_outline(teeth, preview);
     run(
@@ -1673,19 +1680,15 @@ impl DialogGuest for Plugin {
             }),
         )?;
         let metadata = metadata.get("metadata").unwrap_or(&Value::Null);
-        let mut values = values;
         let initial = fixed_value.is_none() && initial_dialog_values(entry, &values);
-        if initial {
-            if let (Some(last_key), Some(field)) = (last_settings_key(entry), selector_field(entry))
-            {
-                if let Some(last) = metadata
-                    .get(last_key)
-                    .and_then(|value| value.get(field))
-                    .and_then(Value::as_str)
-                {
-                    values[field] = Value::String(last.to_string());
-                }
-            }
+        if initial
+            && let (Some(last_key), Some(field)) = (last_settings_key(entry), selector_field(entry))
+            && let Some(last) = metadata
+                .get(last_key)
+                .and_then(|value| value.get(field))
+                .and_then(Value::as_str)
+        {
+            values[field] = Value::String(last.to_string());
         }
         let Some(key) = settings_key(entry, &values) else {
             return Ok(Value::Object(patch).to_string());
@@ -1706,10 +1709,8 @@ impl DialogGuest for Plugin {
                 patch.insert(name.clone(), json!({"value": value}));
             }
         }
-        if initial {
-            if let Some(field) = selector_field(entry) {
-                patch.insert(field.to_string(), json!({"value": values[field]}));
-            }
+        if initial && let Some(field) = selector_field(entry) {
+            patch.insert(field.to_string(), json!({"value": values[field]}));
         }
         Ok(Value::Object(patch).to_string())
     }
@@ -1726,24 +1727,7 @@ fn selector_field(entry: &str) -> Option<&'static str> {
 }
 
 fn settings_key(entry: &str, params: &Value) -> Option<String> {
-    let kind = match entry {
-        "part" => params.get("family").and_then(Value::as_str).unwrap_or("C"),
-        "attach" => params
-            .get("type")
-            .and_then(Value::as_str)
-            .unwrap_or("screw_easy"),
-        "gears" => "gears",
-        "spring" => "spring",
-        "motors" => params
-            .get("motor")
-            .and_then(Value::as_str)
-            .unwrap_or("sg90-opposite"),
-        "cover" => params
-            .get("cover_type")
-            .and_then(Value::as_str)
-            .unwrap_or("CPC"),
-        _ => return None,
-    };
+    let kind = setting_kind(entry, params)?;
     Some(format!("{REMEMBER_KEY_PREFIX}{entry}.{kind}"))
 }
 
@@ -1941,7 +1925,7 @@ fn make_part(params: &Value) -> Result<String, PluginError> {
             )
         }
         "LF" => {
-            let l = count(params, "length", 4)?;
+            let l = count(params, "length", 2)?;
             let w = count(params, "width", 2)?;
             make_cells(
                 "LF",
@@ -2115,7 +2099,7 @@ fn engrave_board_text(
     centre_x: f64,
     centre_y: f64,
 ) -> Result<(), PluginError> {
-    let sketch = format!("{board} text sketch");
+    let sketch = unique_feature_name(&format!("{board} text sketch"))?;
     run(
         "sketch.create",
         json!({
@@ -2525,7 +2509,9 @@ impl Bounds {
 
 /// The cells grouped by layer (Z), identical consecutive layers merged into one group that is
 /// repeated up Z. Each group is `(z of its first layer, number of layers, plan)`.
-fn group_layers(cells: &[(i64, i64, i64)]) -> Vec<(i64, u32, Vec<(i64, i64)>)> {
+type LayerGroup = (i64, u32, Vec<(i64, i64)>);
+
+fn group_layers(cells: &[(i64, i64, i64)]) -> Vec<LayerGroup> {
     use std::collections::BTreeMap;
 
     let mut by_z: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
@@ -2533,7 +2519,7 @@ fn group_layers(cells: &[(i64, i64, i64)]) -> Vec<(i64, u32, Vec<(i64, i64)>)> {
         by_z.entry(z).or_default().push((x, y));
     }
 
-    let mut groups: Vec<(i64, u32, Vec<(i64, i64)>)> = Vec::new();
+    let mut groups: Vec<LayerGroup> = Vec::new();
     for (z, mut plan) in by_z {
         plan.sort_unstable();
         plan.dedup();
@@ -2629,10 +2615,10 @@ fn build_layer(
     }
 
     let tools: Vec<&str> = parts.iter().map(String::as_str).collect();
-    if let Some((first, rest)) = tools.split_first() {
-        if !rest.is_empty() {
-            join(first, rest)?;
-        }
+    if let Some((first, rest)) = tools.split_first()
+        && !rest.is_empty()
+    {
+        join(first, rest)?;
     }
     Ok(())
 }
@@ -3388,6 +3374,7 @@ fn cut_locker_profile(
 /// the closed (-X) end and wider at the open (+X) end. `length` sets the overall length (4 ×
 /// length mm), plus optional length compensation along X. `m4` cuts the Ø 3 → 3.6 mm hole along X
 /// and its countersink at +X. Centred on the origin, placed in its own component.
+#[allow(clippy::too_many_arguments)] // These values come from separate dialog controls.
 fn make_clip_piece(
     length: u32,
     spec: &ClipSpec,
@@ -3773,7 +3760,7 @@ fn make_screw_part(
 }
 
 /// Builds a nut: a hex block across flats 8 or an easy-head knob, `height` steps of 4 mm tall
-/// (4, 8, 12, 16 or 20 mm) and centred on the origin, with a threaded hole. Placed in its own
+/// (4 to 40 mm) and centred on the origin, with a threaded hole. Placed in its own
 /// component.
 fn make_nut(kind: &str, strong: bool, height: u32, place: bool) -> Result<String, PluginError> {
     let base = if kind == "nut_hex" { "hex" } else { "easy" };
@@ -4207,7 +4194,7 @@ fn settle_bodies(bodies_to_place: &[String], opts: Settle) -> Result<[f64; 2], P
             return Err(invalid(
                 "place_beside",
                 format!(
-                    "no free spot within {} mm along +X; uncheck Placer à côté",
+                    "no free spot within {} mm along +X; uncheck Place beside",
                     STEP * MAX_STEPS as f64
                 ),
             ));

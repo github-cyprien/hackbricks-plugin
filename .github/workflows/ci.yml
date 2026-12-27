@@ -25,10 +25,33 @@ jobs:
       # rustup reads rust-toolchain.toml and installs the toolchain and the WebAssembly target.
       - run: rustup toolchain install
 
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Rust components
+        run: rustup component add rustfmt clippy
+
       - name: Format
         run: |
-          rustup component add rustfmt
           cargo fmt --check
+
+      - name: Unit tests
+        run: cargo test
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Check version metadata
+        run: |
+          plugin_version=$(jq -r .version plugin.json)
+          workshop_version=$(jq -r .version solidcraft-workshop.json)
+          host_version=$(jq -r .min_host_version plugin.json)
+          app_version=$(jq -r .min_app_version solidcraft-workshop.json)
+          readme_version=$(sed -n 's/^Requires SolidCraft \([0-9.]*\) or later\.$/\1/p' README.md)
+          if [ "$plugin_version" != "$workshop_version" ] || [ "$host_version" != "$app_version" ] || [ "$host_version" != "$readme_version" ]; then
+            echo "::error::Version metadata differs across plugin.json, solidcraft-workshop.json, and README.md."
+            exit 1
+          fi
 
       - uses: taiki-e/install-action@v2
         with:
