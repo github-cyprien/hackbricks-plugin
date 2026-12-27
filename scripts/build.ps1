@@ -20,5 +20,7 @@ Copy-Item tests "dist\$id\" -Recurse
 if (Test-Path assets) { Copy-Item assets "dist\$id\" -Recurse }
 
 # The zip holds the package without its tests.
-Compress-Archive -Path "dist\$id\plugin.json", "dist\$id\$id.wasm" -DestinationPath "dist\$id.zip" -Force
+$zipItems = @("dist\$id\plugin.json", "dist\$id\$id.wasm")
+if (Test-Path "dist\$id\assets") { $zipItems += "dist\$id\assets" }
+Compress-Archive -Path $zipItems -DestinationPath "dist\$id.zip" -Force
 Write-Host "Built dist\$id\ and dist\$id.zip"

@@ -15,3 +15,9 @@ crate-type = ["cdylib"]
 opt-level = "s"
 lto = true
 strip = true
+
+[profile.dev-wasm]
+inherits = "release"
+opt-level = 1
+lto = false
+strip = false

@@ -1,8 +1,38 @@
 #!/usr/bin/env sh
 # Builds, checks, tests and installs (or updates) the plugin in SolidCraft in one step.
 # The install replaces an older package with the same id and takes effect without a restart.
+# Options:
+#   --dev       Build with the fast dev-wasm profile (no LTO, no strip).
+#   --no-test   Skip solidcraft-cli plugin test for faster iteration.
+#   --fast      Shorthand for --dev --no-test.
 set -eu
 cd "$(dirname "$0")/.."
+
+build_args=""
+run_tests=true
+for arg in "$@"; do
+  case "$arg" in
+    --dev)
+      build_args="--dev"
+      ;;
+    --no-test)
+      run_tests=false
+      ;;
+    --fast)
+      build_args="--dev"
+      run_tests=false
+      ;;
+    -h|--help)
+      echo "Usage: scripts/update.sh [--dev] [--no-test] [--fast]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $arg" >&2
+      echo "Usage: scripts/update.sh [--dev] [--no-test] [--fast]" >&2
+      exit 1
+      ;;
+  esac
+done
 
 cli=${SOLIDCRAFT_CLI:-solidcraft-cli}
 if ! command -v "$cli" >/dev/null 2>&1; then
@@ -14,20 +44,25 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
-id=$(sed -n 's/^  "id": *"\([^"]*\)".*/\1/p' plugin.json)
+id=$(jq -r '.id // empty' plugin.json)
 if [ -z "$id" ]; then
   echo 'plugin.json has no "id" line' >&2
   exit 1
 fi
 
 echo "== Build"
-scripts/build.sh
+# shellcheck disable=SC2086
+scripts/build.sh $build_args
 
 echo "== Check"
 "$cli" plugin check "dist/$id"
 
-echo "== Test"
-"$cli" plugin test "dist/$id" --require-cases
+if [ "$run_tests" = true ]; then
+  echo "== Test"
+  "$cli" plugin test "dist/$id" --require-cases
+else
+  echo "== Test (skipped)"
+fi
 
 zip="$(pwd)/dist/$id.zip"
 echo "== Review install"
