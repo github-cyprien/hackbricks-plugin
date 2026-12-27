@@ -1,5 +1,8 @@
 use super::{BRICK_HEIGHT, BRICK_SIZE};
 
+pub(super) type LayerPlan = Vec<(i64, i64)>;
+pub(super) type LayerGroup = (i64, u32, LayerPlan);
+
 pub(super) fn wheel_outline(rim_radius: f64, tip_radius: f64, preview: bool) -> Vec<[f64; 2]> {
     const TEETH: usize = 16;
     let pitch = std::f64::consts::TAU / TEETH as f64;
@@ -34,6 +37,8 @@ pub(super) fn wheel_outline(rim_radius: f64, tip_radius: f64, preview: bool) -> 
     points
 }
 
+/// Samples a module-1 involute outline into one closed sketch polyline. Short root and tip arcs
+/// soften transitions while the flank samples follow the involute from the base circle.
 pub(super) fn involute_gear_outline(teeth: u32, preview: bool) -> Vec<[f64; 2]> {
     let count = teeth as usize;
     let pitch_radius = teeth as f64 / 2.0;
@@ -154,6 +159,7 @@ pub(super) fn polar_point(radius: f64, angle: f64) -> [f64; 2] {
     [radius * angle.cos(), radius * angle.sin()]
 }
 
+/// C: a full grid, length along Y, width along X, height along Z.
 pub(super) fn cube_cells(length: u32, width: u32, height: u32) -> Vec<(i64, i64, i64)> {
     let mut cells = Vec::new();
     for z in 0..height as i64 {
@@ -166,6 +172,7 @@ pub(super) fn cube_cells(length: u32, width: u32, height: u32) -> Vec<(i64, i64,
     cells
 }
 
+/// LF: a flat L in XY, with its foot along Y and branch along X.
 pub(super) fn lf_cells(length: u32, width: u32) -> Vec<(i64, i64, i64)> {
     let mut cells = Vec::new();
     for y in 0..length as i64 {
@@ -202,12 +209,14 @@ impl Bounds {
     }
 }
 
+/// The smallest and largest cell index on each axis.
 pub(super) struct Bounds {
     pub(super) min: [i64; 3],
     pub(super) max: [i64; 3],
 }
 
-pub(super) fn group_layers(cells: &[(i64, i64, i64)]) -> Vec<(i64, u32, Vec<(i64, i64)>)> {
+/// Groups identical consecutive XY plans by their Z layer.
+pub(super) fn group_layers(cells: &[(i64, i64, i64)]) -> Vec<LayerGroup> {
     use std::collections::BTreeMap;
 
     let mut by_z: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
@@ -215,7 +224,7 @@ pub(super) fn group_layers(cells: &[(i64, i64, i64)]) -> Vec<(i64, u32, Vec<(i64
         by_z.entry(z).or_default().push((x, y));
     }
 
-    let mut groups: Vec<(i64, u32, Vec<(i64, i64)>)> = Vec::new();
+    let mut groups: Vec<LayerGroup> = Vec::new();
     for (z, mut plan) in by_z {
         plan.sort_unstable();
         plan.dedup();
@@ -227,6 +236,7 @@ pub(super) fn group_layers(cells: &[(i64, i64, i64)]) -> Vec<(i64, u32, Vec<(i64
     groups
 }
 
+/// Splits contiguous layer cells into rectangles, extending equal runs across rows.
 pub(super) fn rectangles(plan: &[(i64, i64)]) -> Vec<(i64, i64, i64, i64)> {
     use std::collections::BTreeMap;
 
@@ -261,6 +271,7 @@ pub(super) fn rectangles(plan: &[(i64, i64)]) -> Vec<(i64, i64, i64, i64)> {
     rectangles
 }
 
+/// Groups consecutive values into maximal `(start, length)` runs.
 pub(super) fn runs(xs: &[i64]) -> Vec<(i64, i64)> {
     let mut runs = Vec::new();
     let Some((&first, rest)) = xs.split_first() else {

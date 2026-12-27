@@ -425,7 +425,7 @@ fn make_wheel(params: &Value) -> Result<String, PluginError> {
         hole(&root, [x, y, 2.0], Z)?;
     }
     settle_bodies(
-        &[root.clone()],
+        std::slice::from_ref(&root),
         Settle {
             place: flag(params, "place_beside", true)?,
             align_y: false,
@@ -985,6 +985,7 @@ fn source_extrusion_distance(feature: &Value) -> Result<f64, PluginError> {
 }
 
 /// Builds the SG90 support from the supplied U-profile and pierced rear reinforcement.
+#[allow(clippy::too_many_arguments)]
 fn build_sg90_motor_body(
     body: &str,
     grid_x: f64,
@@ -1543,9 +1544,6 @@ fn build_gear_body(
     Ok(())
 }
 
-/// Samples a module-1 involute outline into one closed sketch polyline. Short root and tip arcs
-/// soften the transitions while the flank samples follow the involute from the base circle.
-
 impl DialogGuest for Plugin {
     fn update_fields(entry: String, values: String) -> Result<String, PluginError> {
         let route =
@@ -1603,19 +1601,15 @@ impl DialogGuest for Plugin {
             }),
         )?;
         let metadata = metadata.get("metadata").unwrap_or(&Value::Null);
-        let mut values = values;
         let initial = route.fixed_value.is_none() && initial_dialog_values(entry, &values);
-        if initial {
-            if let (Some(last_key), Some(field)) = (last_settings_key(entry), selector_field(entry))
-            {
-                if let Some(last) = metadata
-                    .get(last_key)
-                    .and_then(|value| value.get(field))
-                    .and_then(Value::as_str)
-                {
-                    values[field] = Value::String(last.to_string());
-                }
-            }
+        if initial
+            && let (Some(last_key), Some(field)) = (last_settings_key(entry), selector_field(entry))
+            && let Some(last) = metadata
+                .get(last_key)
+                .and_then(|value| value.get(field))
+                .and_then(Value::as_str)
+        {
+            values[field] = Value::String(last.to_string());
         }
         let Some(key) = settings_key(entry, &values) else {
             return Ok(Value::Object(patch).to_string());
@@ -1636,10 +1630,8 @@ impl DialogGuest for Plugin {
                 patch.insert(name.clone(), json!({"value": value}));
             }
         }
-        if initial {
-            if let Some(field) = selector_field(entry) {
-                patch.insert(field.to_string(), json!({"value": values[field]}));
-            }
+        if initial && let Some(field) = selector_field(entry) {
+            patch.insert(field.to_string(), json!({"value": values[field]}));
         }
         Ok(Value::Object(patch).to_string())
     }
@@ -2129,7 +2121,7 @@ fn combine(target: &str, tools: &[&str], operation: &str) -> Result<(), PluginEr
     )
 }
 
-/// Puts the finished body in its own component and builds the entry's reply.
+/// Puts the finished body in its own component and builds the entry reply.
 fn finish(
     family: &str,
     size: Vec<u32>,
@@ -2197,16 +2189,6 @@ fn pattern(body: &str, steps: &[Repeat]) -> Result<(), PluginError> {
 // A cell is one brick. Cells are listed as integer (x, y, z) steps of one brick pitch from a
 // reference cell; the part is then centred on the origin. The plan is XY and Z points up; every
 // hole points up. The shapes follow the reference pictures: a foot on the floor, walls up in Z.
-
-/// C: a full grid, length along Y, width along X, height along Z (height counts layers).
-
-/// LF: a flat L in the XY plane. A foot of `length` bricks along Y, then a branch of `width`
-/// bricks along X from its end.
-
-/// The smallest and largest cell index on each axis.
-
-/// The cells grouped by layer (Z), identical consecutive layers merged into one group that is
-/// repeated up Z. Each group is `(z of its first layer, number of layers, plan)`.
 
 /// Builds C and LF, whose cells are all standard bricks: each layer is split into rectangles,
 /// each rectangle is one brick repeated across X and Y, identical layers are repeated up Z, and
@@ -2299,18 +2281,13 @@ fn build_layer(
     }
 
     let tools: Vec<&str> = parts.iter().map(String::as_str).collect();
-    if let Some((first, rest)) = tools.split_first() {
-        if !rest.is_empty() {
-            join(first, rest)?;
-        }
+    if let Some((first, rest)) = tools.split_first()
+        && !rest.is_empty()
+    {
+        join(first, rest)?;
     }
     Ok(())
 }
-
-/// The cells of a layer split into rectangles of contiguous cells: a run on a row, extended down
-/// while the next row has exactly the same run. A full plate is one rectangle; an L is two.
-
-/// The maximal runs of consecutive values: `[0, 1, 2, 5]` gives `[(0, 3), (5, 1)]`.
 
 // --- Vertical parts -----------------------------------------------------------------------
 
@@ -3595,20 +3572,6 @@ fn corner_block(body: &str, b: [f64; 3], preview: bool) -> Result<(), PluginErro
     Ok(())
 }
 
-/// Puts the finished body in its own component, so parts can be jointed to one another. With
-/// `place` set the body is first moved clear of the other bodies along `axis`; with `align_y` set
-/// its front edge (`min_y`) is aligned to Y=0; with `ground_z` set it is lifted so its lowest point
-/// rests on Z=0. The horizontal offset it moved by is returned (`[0, 0]` when it stayed).
-
-/// Aligns the new body on Y=0 (`align_y`) and/or Z=0 (`ground_z`), then (when `place` is set)
-/// moves it in 8 mm steps along +X until its bounding box overlaps no other body.
-/// Boxes that only touch are clear. Refuses when 512 mm is still not enough. Returns the
-/// horizontal offset.
-
-/// A body's bounding box as `[min_x, max_x, min_y, max_y, min_z, max_z]`.
-
-/// Whether two boxes overlap; boxes that only touch are not overlapping.
-
 /// The hourglass hole through the brick centred at `b`, along `axis`.
 fn hole(body: &str, b: [f64; 3], axis: [f64; 3]) -> Result<(), PluginError> {
     let lower_base = [
@@ -3662,15 +3625,6 @@ fn chamfer(body: &str, b: [f64; 3]) -> Result<(), PluginError> {
     )?;
     Ok(())
 }
-
-/// Reads the active design's body names and returns an unused canonical `hb-...` name, then
-/// `<name>a`, `<name>b` … when that name is already taken.
-
-/// Formats every generated body name using the public `hb-...` naming convention.
-
-/// Returns an unused timeline feature name, including sketches left behind by repeated previews.
-
-/// `a`, `b`, …, `z`, then `27`, `28`, … so the suffix never overflows and stays readable.
 
 /// A whole number of bricks from 1 to 30, or the default when the field is left out.
 fn count(params: &Value, field: &str, default: u32) -> Result<u32, PluginError> {

@@ -7,6 +7,7 @@ pub(super) struct Settle {
     pub(super) ground_z: bool,
 }
 
+/// Settles the body, puts it in a component, and returns its horizontal offset.
 pub(super) fn into_component(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
     let offset = if opts.place || opts.align_y || opts.ground_z {
         settle(body, opts)?
@@ -17,10 +18,12 @@ pub(super) fn into_component(body: &str, opts: Settle) -> Result<[f64; 2], Plugi
     Ok(offset)
 }
 
+/// Aligns and optionally moves one body clear of existing bodies.
 pub(super) fn settle(body: &str, opts: Settle) -> Result<[f64; 2], PluginError> {
     settle_bodies(&[body.to_string()], opts)
 }
 
+/// Aligns and optionally moves a set of bodies clear of other bodies.
 pub(super) fn settle_bodies(
     bodies_to_place: &[String],
     opts: Settle,
@@ -148,6 +151,7 @@ pub(super) fn settle_bodies(
     Ok([dx, dy])
 }
 
+/// Reads a body box as `[min_x, max_x, min_y, max_y, min_z, max_z]`.
 pub(super) fn bounding_box(entry: &Value) -> Option<[f64; 6]> {
     let bbox = entry.get("bbox")?;
     let min = bbox.get("min")?.as_array()?;
@@ -163,6 +167,7 @@ pub(super) fn bounding_box(entry: &Value) -> Option<[f64; 6]> {
     ])
 }
 
+/// Returns whether boxes overlap; boxes that only touch are clear.
 pub(super) fn boxes_overlap(a: &[f64; 6], b: &[f64; 6]) -> bool {
     a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2] && a[4] < b[5] && a[5] > b[4]
 }

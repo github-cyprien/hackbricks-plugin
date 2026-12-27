@@ -124,6 +124,7 @@ pub(super) enum BodyName {
     },
 }
 
+/// Returns an unused canonical body name, adding a suffix when needed.
 pub(super) fn unique_body_name(name: BodyName) -> Result<String, PluginError> {
     let document = reply(
         "document.inspect",
@@ -154,6 +155,7 @@ pub(super) fn unique_body_name(name: BodyName) -> Result<String, PluginError> {
     }
 }
 
+/// Formats a typed body name using the public `hb-...` naming convention.
 pub(super) fn canonical_body_name(name: &BodyName) -> String {
     match name {
         BodyName::Brick { family, dimensions } => {
@@ -267,6 +269,7 @@ pub(super) fn canonical_body_name(name: &BodyName) -> String {
     }
 }
 
+/// Returns an unused timeline feature name, including repeated preview sketches.
 pub(super) fn unique_feature_name(base: &str) -> Result<String, PluginError> {
     let document = reply(
         "document.inspect",
@@ -299,6 +302,7 @@ pub(super) fn unique_feature_name(base: &str) -> Result<String, PluginError> {
     }
 }
 
+/// Returns `a` through `z`, then numeric suffixes without overflow.
 pub(super) fn suffix(index: u32) -> String {
     if index < 26 {
         char::from(b'a' + index as u8).to_string()

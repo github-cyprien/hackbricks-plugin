@@ -25,13 +25,20 @@ jobs:
       # rustup reads rust-toolchain.toml and installs the toolchain and the WebAssembly target.
       - run: rustup toolchain install
 
-      - name: Format
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Rust checks
         run: |
-          rustup component add rustfmt
+          rustup component add rustfmt clippy
           cargo fmt --check
+          cargo test
+          cargo clippy --all-targets -- -D warnings
 
       - name: Check generated plugin manifest
         run: python3 scripts/generate_plugin_json.py --check
+
+      - name: Check versions
+        run: python3 scripts/check_versions.py
 
       - uses: taiki-e/install-action@v2
         with:

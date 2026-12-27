@@ -176,8 +176,8 @@ La syntaxe Rust en elle-même est propre. Les défauts se concentrent sur la dup
 - [x] **Durcir `scripts/watch.sh`** : mode `--fast` par défaut (option `--full`), debounce de 1 s et exclusion des fichiers temporaires d’éditeur.
 - [x] **Inclure `assets` dans `scripts/build.ps1`** (en gardant `tests/` exclu).
 - [x] **Remplacer `sed` par `jq`** pour lire `"id"` dans `scripts/build.sh` (avec fallback `sed`) et `scripts/update.sh`.
-- [ ] **Mettre à jour `scripts/bump.sh`** (mettre à jour `solidcraft-workshop.json` et retirer la regex morte).
-- [ ] **Compléter `.github/workflows/ci.yml`** (`cargo test`, `cargo clippy`, cache Rust, vérification de cohérence des versions).
+- [x] **Mettre à jour `scripts/bump.sh`** (mettre à jour `solidcraft-workshop.json` et retirer la regex morte).
+- [x] **Compléter `.github/workflows/ci.yml`** (`cargo test`, `cargo clippy`, cache Rust, vérification de cohérence des versions).
 - [ ] **Ajouter des équivalents Windows** (`scripts/update.ps1`, `scripts/watch.ps1`).
 - [ ] **Documenter la section « Development » dans `README.md`** (ou exposer `dev`, `watch`, `test`, `release` via un `Makefile` / `justfile`).
 
@@ -185,20 +185,20 @@ La syntaxe Rust en elle-même est propre. Les défauts se concentrent sur la dup
 
 ## 6. Skills pour les agents IA
 
-Le dépôt gagnerait à définir quelques **skills** dédiés (par ex. dans `.agents/skills/` ou équivalent selon l’outil utilisé) afin que les agents respectent systématiquement les conventions HackBricks / SolidCraft sans devoir tout redécouvrir dans les 4 588 lignes de `src/lib.rs` et les 1 816 lignes de `plugin.json`.
+Le dépôt gagnerait à définir quelques **skills** dédiés (par ex. dans `.agents/skills/` ou équivalent selon l’outil utilisé) afin que les agents respectent systématiquement les conventions HackBricks / SolidCraft sans devoir tout redécouvrir dans les 4 588 lignes de `src/lib.rs` et les 1 816 lignes de `plugin.json`. Dans ce dépôt, ils sont regroupés sous `skills/` et référencés depuis `AGENTS.md`.
 
 ### Skills pertinents à créer
-- [ ] **`hackbricks-new-part` (ajouter / modifier une pièce ou une entrée)** :
+- [x] **`hackbricks-new-part` (ajouter / modifier une pièce ou une entrée)** :
   - Checklist de synchronisation entre `plugin.json` (schéma, icône, description sans copier-coller générique), `route_entry`, `settings_key` / `remembered_params` / `initial_dialog_values`, `canonical_body_name`, mode `preview` et tests JSON dans `tests/`.
   - Rappel des conventions physiques HackBricks (pas `8 mm`, hauteur `4 mm`, chanfrein `0.2 mm`, trou en sablier `3.4 → 2.6 → 3.4`, filetage `Custom Tr5.3x1.25`).
-- [ ] **`hackbricks-geometry-perf` (optimisation CAO / SolidCraft)** :
+- [x] **`hackbricks-geometry-perf` (optimisation CAO / SolidCraft)** :
   - Règles pour limiter les booléens : privilégier `solid.pattern.rectangular`, regrouper les cutters dans un seul `cut()` / `join()`, éviter les solides coïncidents en union, alléger systématiquement le mode `preview` (trous, chanfreins, densité des polylignes), utiliser `unique_feature_name()` pour les sketchs, et limiter les `document.inspect`.
-- [ ] **`hackbricks-dev-workflow` (build, test, déploiement à chaud)** :
+- [x] **`hackbricks-dev-workflow` (build, test, déploiement à chaud)** :
   - Commandes `scripts/update.sh --fast`, `scripts/watch.sh`, `scripts/build.sh`, `solidcraft-cli plugin check/test`, et `cargo test`.
   - Explication du format des tests JSON dans `tests/` (fixtures attendues, `bbox`, `volume_mm3`, cas d’erreur).
-- [ ] **`hackbricks-release` (release et cohérence des versions)** :
+- [x] **`hackbricks-release` (release et cohérence des versions)** :
   - Checklist de mise à jour conjointe de `plugin.json` (`version`, `min_host_version`), `solidcraft-workshop.json` (`version`, `min_app_version`), `README.md`, `ci.yml` (`SOLIDCRAFT_VERSION`), `cargo fmt`, `cargo test`, `scripts/build.sh` et création du tag `vX.Y.Z`.
-- [ ] **`solidcraft-plugin-api` (référence commandes & WIT)** :
+- [x] **`solidcraft-plugin-api` (référence commandes & WIT)** :
   - Résumé des commandes SolidCraft déclarées dans `plugin.json`, conventions `axis` / `operation` / `sketch`, et usage des capacités `commands@0.2` et `dialog@0.1` (notamment le format des patches retournés par `update_fields`).
 
 ---
@@ -225,8 +225,8 @@ Le dépôt gagnerait à définir quelques **skills** dédiés (par ex. dans `.ag
 - [x] Ajouter `[profile.dev-wasm]`, `--dev`, `--no-test`, `--fast` et le debounce dans `scripts/watch.sh`.
 - [x] Corriger `scripts/build.ps1` pour inclure `assets/` dans le zip.
 - [x] Remplacer `sed` par `jq` dans `scripts/build.sh` et `scripts/update.sh`.
-- [ ] Mettre à jour `scripts/bump.sh` et compléter `.github/workflows/ci.yml`.
-- [ ] Créer les skills agents décrits en section 6.
+- [x] Mettre à jour `scripts/bump.sh` et compléter `.github/workflows/ci.yml`.
+- [x] Créer les skills agents décrits en section 6.
 
 ### 4. Structuration durable
 - [x] Découper `src/lib.rs` en modules thématiques.
